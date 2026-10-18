@@ -348,7 +348,6 @@ function renderCombatStatus(run) {
   $("orb-label").textContent = `充能球 ${combat.orbs.length}/${combat.orbCapacity} · 集中 ${combat.focus >= 0 ? "+" : ""}${combat.focus} · 左侧优先激发`;
   const slots = $("orb-slots");
   slots.replaceChildren();
-  const symbols = { lightning: "雷", frost: "霜", dark: "暗", glass: "璃", plasma: "离" };
   for (let index = 0; index < combat.orbCapacity; index++) {
     const orb = combat.orbs[index];
     const slot = orb
@@ -357,7 +356,9 @@ function renderCombatStatus(run) {
     slot.dataset.kind = orb?.kind || "empty";
     slot.setAttribute("aria-label", `球槽 ${index + 1}：` + (orb?.summary || "空槽"));
     if (orb) { slot.title = orb.summary; slot.setAttribute("aria-haspopup", "dialog"); }
-    slot.append(el("span", orb ? symbols[orb.kind] || "球" : "+", "orb-sphere"));
+    const sphere = el("span", undefined, "orb-sphere");
+    sphere.setAttribute("aria-hidden", "true");
+    slot.append(sphere);
     const text = el("span", undefined, "orb-text");
     text.append(el("strong", orb ? orb.name : "空球槽"));
     text.append(el("span", orb ? (orb.kind === "dark" ? `增长 ${orb.passive} · 积蓄 ${orb.value}` : `被动 ${orb.passive} · 激发 ${orb.evoke}`) : "等待生成", "orb-values"));
