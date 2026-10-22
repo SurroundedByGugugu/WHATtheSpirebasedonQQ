@@ -382,11 +382,9 @@ def create_colored_card_shop_item(rng, owner_character_id, card_type, used_card_
     )
     card_ids = remove_used_ids(card_ids, used_card_ids)
 
-    forced_price_quantity = None
-
     # 小卡池兜底：
     # 如果该类型没有抽中的稀有度，则放宽稀有度；
-    # 仍然保持角色归属和卡牌类型。
+    # 仍然保持角色归属和卡牌类型；按实际抽到的卡牌稀有度定价。
     if not card_ids:
         card_ids = get_card_shop_pool(
             owner_character_id=owner_character_id,
@@ -395,7 +393,6 @@ def create_colored_card_shop_item(rng, owner_character_id, card_type, used_card_
             strict_quantity=False
         )
         card_ids = remove_used_ids(card_ids, used_card_ids)
-        forced_price_quantity = target_quantity
 
     if not card_ids:
         return None
@@ -411,8 +408,7 @@ def create_colored_card_shop_item(rng, owner_character_id, card_type, used_card_
         price=get_card_shop_price(
             card=card,
             rng=rng,
-            colorless=False,
-            forced_quantity=forced_price_quantity
+            colorless=False
         ),
         payload={
             "card": card,
@@ -430,18 +426,13 @@ def create_colorless_card_shop_item(rng, target_quantity, used_card_ids=None, ru
     )
     card_ids = remove_used_ids(card_ids, used_card_ids)
 
-    forced_price_quantity = None
-
-    # 当前项目还没有真正的无色罕见 / 稀有牌。
-    # 为了商店栏位稳定，临时回退到无归属非状态牌。
-    # 后续添加 quantity="uncommon"/"rare" 且 owner_character_id="" 的无色卡后，会自动优先使用真无色卡。
+    # 无色卡池不足时放宽稀有度，仍按实际卡牌稀有度使用无色牌价格。
     if not card_ids:
         card_ids = get_card_shop_pool(
             unowned_only=True,
             strict_quantity=False
         )
         card_ids = remove_used_ids(card_ids, used_card_ids)
-        forced_price_quantity = target_quantity
 
     if not card_ids:
         return None
@@ -457,8 +448,7 @@ def create_colorless_card_shop_item(rng, target_quantity, used_card_ids=None, ru
         price=get_card_shop_price(
             card=card,
             rng=rng,
-            colorless=True,
-            forced_quantity=forced_price_quantity
+            colorless=True
         ),
         payload={
             "card": card,

@@ -118,9 +118,12 @@ def battle_selection(battle):
             return dict(title="夜魇：选择复制的手牌", options=card_actions(battle.player.hand, "nightmare"))
         command = commands.get(pending.kind)
         if command:
+            options = card_actions(pending.options, command)
+            if pending.kind in ("four_color_nectar", "toolbox"):
+                options.append(action("跳过", f"/card {command} skip", "不选择卡牌。"))
             return dict(title=(pending.source or "特殊效果") + "：选择一张牌",
                         hint=pending.prompt.split("/card")[0].rstrip("：。 ") or "点击卡牌完成选择。",
-                        options=card_actions(pending.options, command))
+                        options=options)
         return dict(title="请处理特殊选择", hint=get_pending_player_choice_hint(battle), options=[])
     if battle.pending_discard_selection:
         return dict(title="选择要丢弃的手牌", command="/card drop", multiple=True,
@@ -139,8 +142,8 @@ def battle_selection(battle):
     ):
         if getattr(battle, f"pending_{field}_selection", False):
             options = card_actions(getattr(battle, f"pending_{field}_options", []), command)
-            if field == "nilrys":
-                options.append(action("跳过选牌", "/card codex skip"))
+            if field in ("nilrys", "potion_card"):
+                options.append(action("跳过选牌", f"/card {command} skip"))
             return dict(title=title, options=options)
     if battle.pending_elixir_selection:
         return dict(title="万灵药水：选择要消耗的手牌", command="/card elixir", multiple=True,

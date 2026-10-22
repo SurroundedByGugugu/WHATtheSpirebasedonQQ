@@ -512,7 +512,8 @@ class MummifiedHandRelic(RelicTemplate):
         if not candidates:
             return ["【{}】触发，但手牌中没有可降费的牌。".format(self.name)]
         chosen = random.choice(candidates)
-        setattr(chosen, "temporary_cost_override", 0)
+        # 绑定触发回合，返回手牌或其他费用改写不会延长此效果。
+        chosen.mummified_hand_free_turn = context.game_state.turn_count
         return ["【{}】触发：【{}】本回合费用变为 0。".format(self.name, chosen.name)]
 
 

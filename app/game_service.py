@@ -685,10 +685,25 @@ class GameService(object):
             return reply
         
         if command in ("skip", "skip_reward", "跳过", "跳过奖励"):
-            reply = skip_reward(run_state)
-            if run_state.run_over:
-                self.clear_run(session_id)
-            return reply
+            battle = run_state.current_battle
+            skip_command = None
+            if pending_choice_is(battle, "four_color_nectar"):
+                skip_command = "dance"
+            elif pending_choice_is(battle, "toolbox"):
+                skip_command = "toolbox"
+            elif getattr(battle, "pending_potion_card_selection", False):
+                skip_command = "potion_pick"
+            elif getattr(battle, "pending_nilrys_selection", False):
+                skip_command = "codex"
+            if skip_command:
+                # 沿用各选牌入口的阻塞检查，避免跳过尚未轮到的选择。
+                command = skip_command
+                parts = ["/card", command, "skip"]
+            else:
+                reply = skip_reward(run_state)
+                if run_state.run_over:
+                    self.clear_run(session_id)
+                return reply
         
         # 特殊休息节点命令
         if command in ("special_rest","support","补给","特殊休息",):
@@ -890,12 +905,13 @@ class GameService(object):
             if not pending_choice_is(game_state, "toolbox"):
                 return "当前没有需要处理的【工具箱】选择。"
             if len(parts) < 3:
-                return "用法：/card toolbox 0"
+                return "用法：/card toolbox 0；或 /card toolbox skip 跳过。"
+            skip = parts[2].lower() in ("skip", "none", "no", "跳过", "不选")
             try:
-                choice_index = int(parts[2])
+                choice_index = None if skip else int(parts[2])
             except ValueError:
-                return "工具箱选择编号必须是数字。"
-            reply = choose_pending_toolbox_card(game_state, choice_index)
+                return "工具箱选择编号必须是数字，或使用 skip 跳过。"
+            reply = choose_pending_toolbox_card(game_state, choice_index, skip=skip)
             if game_state.pending_choice is not None:
                 reply += "\n\n" + get_pending_player_choice_hint(game_state)
             return self.append_run_progress_after_battle(session_id, run_state, reply)
@@ -906,12 +922,13 @@ class GameService(object):
             if not pending_choice_is(game_state,"four_color_nectar"):
                 return "当前没有需要处理的【四色花蜜】选择。"
             if len(parts) < 3:
-                return "用法：/card dance 0"
+                return "用法：/card dance 0；或 /card dance skip 跳过。"
+            skip = parts[2].lower() in ("skip", "none", "跳过", "不选")
             try:
-                choice_index = int(parts[2])
+                choice_index = None if skip else int(parts[2])
             except ValueError:
-                return "dance 选择编号必须是数字。"
-            reply = choose_pending_four_color_nectar_card(game_state,choice_index)
+                return "dance 选择编号必须是数字，或使用 skip 跳过。"
+            reply = choose_pending_four_color_nectar_card(game_state,choice_index,skip=skip)
             if game_state.pending_choice is not None:
                 reply += "\n\n" + get_pending_player_choice_hint(game_state)
             return self.append_run_progress_after_battle(session_id,run_state,reply)
@@ -1944,12 +1961,14 @@ class GameService(object):
             return "当前没有需要处理的药水选牌。"
 
         if len(parts) < 3:
-            return "用法：/card potion_pick 0。"
+            return "用法：/card potion_pick 0；或 /card potion_pick skip 跳过。"
 
+        if parts[2].lower() in ("skip", "none", "no", "跳过", "不选"):
+            return choose_pending_potion_card(game_state, skip=True)
         try:
             choice_index = int(parts[2])
         except ValueError:
-            return "选择编号必须是数字。"
+            return "选择编号必须是数字，或使用 skip 跳过。"
 
         return choose_pending_potion_card(game_state, choice_index)
 

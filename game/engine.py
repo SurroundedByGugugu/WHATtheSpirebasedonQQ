@@ -461,7 +461,7 @@ def get_pending_player_choice_hint(game_state):
     if getattr(game_state, "pending_exhume_selection", False):
         return "当前需要先处理发掘选择。用法：/card exhume 0。\nexhume 等效 发掘，选择发掘。"
     if getattr(game_state, "pending_potion_card_selection", False):
-        return "当前需要先处理药水选牌。用法：/card potion_pick 0。\npotion_pick 等效 potion_card，药水选牌。"
+        return "当前需要先处理药水选牌。用法：/card potion_pick 0；或 /card potion_pick skip 跳过。\npotion_pick 等效 potion_card，药水选牌。"
     if getattr(game_state, "pending_elixir_selection", False):
         return "当前需要先处理万灵药水选择。用法：/card elixir 0,1,2；不消耗则 /card elixir none。"
     if getattr(game_state, "pending_nilrys_selection", False):
@@ -984,6 +984,9 @@ def clear_turn_temporary_card_costs(player):
     for pile_name in pile_names:
         pile = getattr(player, pile_name, [])
         for card in pile:
+            if hasattr(card, "mummified_hand_free_turn"):
+                delattr(card, "mummified_hand_free_turn")
+                cleared += 1
             if hasattr(card, "temporary_cost_override"):
                 delattr(card, "temporary_cost_override")
                 cleared += 1
@@ -2931,7 +2934,7 @@ def format_pending_potion_card_selection(game_state):
             text = "【{}】".format(getattr(card, "name", "未知卡牌"))
         lines.append("[{}] {}".format(index, text))
     lines.append("")
-    lines.append("使用 /card potion_pick 0 选择。")
+    lines.append("使用 /card potion_pick 0 选择，或 /card potion_pick skip 跳过。")
     return "\n".join(lines)
 
 
@@ -2943,14 +2946,18 @@ def clear_pending_potion_card_selection(game_state):
     game_state.pending_potion_card_mode = ""
 
 
-def choose_pending_potion_card(game_state, choice_index):
+def choose_pending_potion_card(game_state, choice_index=None, skip=False):
     if not getattr(game_state, "pending_potion_card_selection", False):
         return "当前没有需要处理的药水选牌。"
+    if skip:
+        source = getattr(game_state, "pending_potion_card_source", "药水")
+        clear_pending_potion_card_selection(game_state)
+        return "已跳过【{}】的剩余选牌。".format(source)
     options = getattr(game_state, "pending_potion_card_options", []) or []
     if not options:
         clear_pending_potion_card_selection(game_state)
         return "没有可选择的药水牌。"
-    if choice_index < 0 or choice_index >= len(options):
+    if choice_index is None or choice_index < 0 or choice_index >= len(options):
         return "选择编号无效。"
     source = getattr(game_state, "pending_potion_card_source", "药水")
     copy_count = int(getattr(game_state, "pending_potion_card_copy_count", 1) or 1)
@@ -5364,8 +5371,8 @@ def queue_toolbox_card_choice(game_state, source_name, options,
         kind="toolbox",
         source=source_name,
         prompt=prompt or "=== {}：选择 1 张无色牌加入手牌 ===".format(source_name),
-        command_hint="使用 /card toolbox 0 选择。",
-        block_message="当前需要先处理【{}】选择。用法：/card toolbox 0。".format(source_name),
+        command_hint="使用 /card toolbox 0 选择，或 /card toolbox skip 跳过。",
+        block_message="当前需要先处理【{}】选择。用法：/card toolbox 0；或 /card toolbox skip 跳过。".format(source_name),
         options=options,
         payload={"mode": mode, "temp_cost_zero": temp_cost_zero},
     ))
@@ -5393,13 +5400,16 @@ def clear_pending_toolbox_selection(game_state):
     clear_pending_choice(game_state, "toolbox")
 
 
-def choose_pending_toolbox_card(game_state, choice_index):
+def choose_pending_toolbox_card(game_state, choice_index=None, skip=False):
     import copy
     if not pending_choice_is(game_state, "toolbox"):
         return "当前没有需要处理的【工具箱】选择。"
     choice = get_pending_choice(game_state)
+    if skip:
+        clear_pending_toolbox_selection(game_state)
+        return "已跳过【{}】的选牌。".format(choice.source)
     options = choice.options
-    if choice_index < 0 or choice_index >= len(options):
+    if choice_index is None or choice_index < 0 or choice_index >= len(options):
         return "选择编号无效。"
     source = choice.source
     mode = choice.payload.get("mode", "add_choice_to_hand")
@@ -5458,8 +5468,8 @@ def queue_four_color_nectar_selection(game_state,source_name="四色花蜜"):
         kind="four_color_nectar",
         source=source_name,
         prompt=("【{}】触发：从 3 张 dance 牌中选择 1 张临时加入手牌。".format(source_name)),
-        command_hint=("使用 /card dance 0 选择。"),
-        block_message=("当前需要先处理【{}】的 dance 选择。用法：/card dance 0。".format(source_name)),
+        command_hint=("使用 /card dance 0 选择，或 /card dance skip 跳过。"),
+        block_message=("当前需要先处理【{}】的 dance 选择。用法：/card dance 0；或 /card dance skip 跳过。".format(source_name)),
         options=options,
         payload={"upgraded_index": upgraded_index},
     )
@@ -5485,18 +5495,21 @@ def format_pending_four_color_nectar_selection(game_state):
 
     lines.append("")
     lines.append("其中恰有 1 张为升级后的版本。")
-    lines.append("使用 /card dance 0 选择。")
+    lines.append("使用 /card dance 0 选择，或 /card dance skip 跳过。")
     return "\n".join(lines)
 
-def choose_pending_four_color_nectar_card(game_state,choice_index):
+def choose_pending_four_color_nectar_card(game_state,choice_index=None,skip=False):
     import copy
     if not pending_choice_is(game_state,"four_color_nectar"):
         return "当前没有需要处理的【四色花蜜】选择。"
     choice = get_pending_choice(game_state)
+    if skip:
+        clear_pending_choice(game_state, "four_color_nectar")
+        return "已跳过【{}】的给牌。".format(choice.source)
     options = list(
         getattr(choice,"options",[]) or [])
 
-    if (choice_index < 0 or choice_index >= len(options)):
+    if (choice_index is None or choice_index < 0 or choice_index >= len(options)):
         return "dance 选择编号无效。"
     source = getattr(choice,"source","四色花蜜")
     card = copy.deepcopy(options[choice_index])

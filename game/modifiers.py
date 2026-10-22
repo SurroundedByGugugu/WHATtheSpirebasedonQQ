@@ -169,7 +169,13 @@ def apply_attack_damage_modifiers(
     if damage_source is None:
         damage_source = DAMAGE_SOURCE_PLAYED_CARD
     # 1. 力量属于攻击基础区的加算修正。
-    value += get_status_value(source, "strength")
+    scaling = getattr(card, "card_vars", {}).get("attack_scaling", "strength")
+    if damage_source == DAMAGE_SOURCE_PLAYED_CARD and scaling == "dexterity":
+        value += get_status_value(source, "dexterity")
+    elif damage_source == DAMAGE_SOURCE_PLAYED_CARD and scaling == "target_strength":
+        value += get_status_value(target, "strength")
+    else:
+        value += get_status_value(source, "strength")
 
     if (
         damage_source == DAMAGE_SOURCE_PLAYED_CARD

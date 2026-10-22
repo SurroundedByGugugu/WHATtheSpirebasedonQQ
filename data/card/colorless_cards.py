@@ -34,6 +34,22 @@ def _simple_attack(card_id, name, cost, description, quantity, damage, upgraded_
             "card_vars": {"damage": upgraded_damage}
         }
     )
+def create_pounce():
+    card = _simple_attack(
+        "card.pounce", "扑击", 1, "造成 7 点伤害。使用敏捷替代力量进行伤害计算。",
+        "uncommon", 7, 10, "造成 10 点伤害。使用敏捷替代力量进行伤害计算。", attack_type="")
+    card.card_vars["attack_scaling"] = "dexterity"
+    return card
+
+
+def create_foul_play():
+    card = _simple_attack(
+        "card.foul_play", "欺诈", 1, "造成 7 点伤害。使用目标的力量进行伤害计算。",
+        "uncommon", 7, 10, "造成 10 点伤害。使用目标的力量进行伤害计算。", attack_type="")
+    card.card_vars["attack_scaling"] = "target_strength"
+    return card
+
+
 def _simple_block(card_id, name, cost, description, quantity, block, upgraded_block, upgrade_description, keywords=None):
     return CardTemplate(
         card_id=card_id,

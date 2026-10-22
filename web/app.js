@@ -371,7 +371,7 @@ function render(data) {
   $("private-content").value = data.privateContentEnabled === false ? "off" : "on";
   blockButton($("private-content"), Boolean(data.privateContentLocked));
   $("private-content-hint").textContent = data.privateContentLocked
-    ? "本场设置已固定；结束本局后可修改。" : "关闭后仅可选原作角色，流程不出现私货内容；保留 STS2 内容。开局后本场设置固定。";
+    ? "本场设置已固定；结束本局后可修改。" : "关闭后仅可选原作角色，流程不出现私货内容；保留STS与STS2原作内容。开局后本场设置固定。";
   if (data.compendium) {
     catalog = data.compendium;
     $("open-compendium").disabled = false;

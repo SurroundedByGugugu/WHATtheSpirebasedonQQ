@@ -28,6 +28,8 @@ from data.card.status_cards import (
 )
 
 from data.card.colorless_cards import(
+    create_pounce,
+    create_foul_play,
     create_apotheosis,
     create_bandage_up,
     create_bite,
@@ -728,6 +730,8 @@ CARD_REGISTRY = {
     "card.fast_transfer": create_fast_transfer,
     "card.brain_shockwave": create_brain_shockwave,
     "card.ok_next": create_ok_next,
+    "card.pounce": create_pounce,
+    "card.foul_play": create_foul_play,
     # dance
     "card.dance.dragon_dance": create_dragon_dance,
     "card.dance.swords_dance": create_swords_dance,

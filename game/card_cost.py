@@ -14,6 +14,8 @@ def get_card_current_cost(game_state, card):
         return card.cost
 
     if game_state is not None:
+        if getattr(card, "mummified_hand_free_turn", None) == game_state.turn_count:
+            return 0
         from game.lizhou import free
         if free(game_state, card):
             return 0

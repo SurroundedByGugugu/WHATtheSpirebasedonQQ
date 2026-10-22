@@ -621,7 +621,7 @@ class FourColorNectarRelic(RelicTemplate):
             name="四色花蜜",
             description=(
                 "战斗开始时，从 3 张随机 dance 牌中选择 1 张临时加入手牌；"
-                "其中随机 1 张为升级后的版本。"
+                "其中随机 1 张为升级后的版本。可以跳过。"
             ),
             story=(
                 "某处热带群岛上产出的花蜜。"

@@ -59,9 +59,11 @@ def test_machine_rush_requires_successful_channel_and_respects_no_draw():
     play(state, 'machine_rush')
     player.draw_pile = [create_card('card.claw')]
     rack(player).capacity = 0
+    channel(state, player, 'frost', 0)
+    assert not player.hand and rack(player).capacity == 0
     channel(state, player, 'frost')
-    assert not player.hand
-    rack(player).capacity = 1
+    assert len(player.hand) == 1 and rack(player).capacity == 1
+    player.draw_pile = [player.hand.pop()]
     player.statuses.set('no_draw', 1)
     channel(state, player, 'frost')
     assert not player.hand and len(player.draw_pile) == 1

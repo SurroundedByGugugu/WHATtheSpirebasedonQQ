@@ -42,7 +42,8 @@ def test_fifo_double_evoke_same_orb_and_zero_slots():
     assert sum(e.hp for e in state.enemies) == 1994
     set_slots(player, 0)
     channel(state, player, 'lightning')
-    assert not rack(player).orbs
+    assert rack(player).capacity == 1
+    assert [orb.kind for orb in rack(player).orbs] == ['lightning']
     assert sum(e.hp for e in state.enemies) == 1994
 
 
@@ -270,7 +271,7 @@ def test_ice_cream_retains_then_plasma_adds_energy():
     assert player.cost == 6
 
 
-def test_first_orb_from_borrowed_card_grants_one_slot_once():
+def test_orb_from_borrowed_card_grants_slot_whenever_empty():
     from data.card.AAAregistry import create_card
     from game.engine import play_card
     player = PlayerState('character.armored_warrior', '铁甲战士', 80, 80, 3, 3)
@@ -291,7 +292,8 @@ def test_first_orb_from_borrowed_card_grants_one_slot_once():
     assert enemy.hp == hp - 8  # The previous orb evokes normally at full capacity.
     set_slots(player, 0)
     channel(state, player, 'dark')
-    assert rack(player).capacity == 0 and not rack(player).orbs
+    assert rack(player).capacity == 1
+    assert [orb.kind for orb in rack(player).orbs] == ['dark']
 
 
 def test_battle_over_does_not_grant_first_slot():
@@ -300,4 +302,28 @@ def test_battle_over_does_not_grant_first_slot():
     state.battle_over = True
     channel(state, player, 'lightning')
     assert rack(player).capacity == 0
-    assert rack(player).first_channel_slot_available
+    assert not rack(player).orbs
+
+
+@pytest.mark.parametrize('character_id', ['character.armored_warrior', 'character.defect'])
+@pytest.mark.parametrize('capacity', [0, 1, 3])
+@pytest.mark.parametrize('card_id,kind,count', [('card.zap', 'lightning', 1), ('card.chill', 'frost', 2)])
+def test_channel_cards_only_grant_slot_when_current_capacity_is_zero(character_id, capacity, card_id, kind, count):
+    from data.card.AAAregistry import create_card
+    from game.engine import play_card
+    state, player = battle()
+    player.character_id = character_id
+    # Start with slots, then shrink: the rule must depend on current capacity.
+    set_slots(player, capacity)
+    player.hand = [create_card(card_id)]
+    play_card(state, 0, 0)
+    assert rack(player).capacity == max(1, capacity)
+    assert len(rack(player).orbs) == min(count, max(1, capacity))
+    assert all(orb.kind == kind for orb in rack(player).orbs)
+    assert rack(player).channeled[kind] == count
+    set_slots(player, 0)
+    player.hand = [create_card(card_id)]
+    play_card(state, 0, 0)
+    assert rack(player).capacity == 1
+    assert len(rack(player).orbs) == 1
+    assert rack(player).channeled[kind] == count * 2

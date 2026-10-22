@@ -1527,26 +1527,28 @@ def create_abyss_index():
     return CardTemplate(
         card_id="card.abyss_index",
         name="深渊索引",
-        card_type="skill",
+        card_type="power",
         cost=1,
         target="self",
-        description="消耗。选择抽牌堆中一张牌，添加战斗内附魔【索引·阴】。每次打出阴属性牌后，将带【索引·阴】的牌从抽牌堆、弃牌堆或消耗堆加入手牌。",
+        description="失去 1 点生命。选择抽牌堆中一张牌，添加战斗内附魔【索引·阴】。每次打出阴属性牌后，将带【索引·阴】的牌从抽牌堆、弃牌堆或消耗堆加入手牌。",
         quantity="uncommon",
+        attack_element="shade",
+        skip_auto_zone_hp_loss=True,
         owner_character_id="character.yoirine",
         effects=[
+            {"op": "lose_hp", "target": "self", "amount": 1},
             {
                 "op": "request_abyss_index_choice",
                 "enchantment": "index_shade"
             }
         ],
-        keywords=[KEYWORD_EXHAUST],
         upgraded=False,
         upgrade_patch={
             "name": "深渊索引+",
-            "description": "消耗。选择抽牌堆中一张牌，添加战斗内附魔【索引·阴+】。每次打出阴属性牌后，将带【索引·阴+】的牌从抽牌堆、弃牌堆或消耗堆加入手牌；以正常抽牌方式从抽牌堆抽到时，额外获得 1 点费用。",
+            "description": "失去 1 点生命。选择抽牌堆中一张牌，添加战斗内附魔【索引·阴+】。每次打出阴属性牌后，将带【索引·阴+】的牌从抽牌堆、弃牌堆或消耗堆加入手牌；以正常抽牌方式从抽牌堆抽到时，额外获得 1 点费用。",
             "patches": [
                 {
-                    "path": ["effects", 0, "enchantment"],
+                    "path": ["effects", 1, "enchantment"],
                     "value": "index_shade_plus"
                 }
             ]
