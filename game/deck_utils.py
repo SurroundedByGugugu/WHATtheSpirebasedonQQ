@@ -112,6 +112,11 @@ def get_transform_candidate_ids(run_state=None, source_card=None):
     owner_character_id 为空的无所属牌只会变化成无所属牌。
     """
     allowed_types = ("attack", "skill", "power")
+    from data.content_gate import get_content_mode
+    if get_content_mode(run_state=run_state) == "ats" and (
+            source_card is None or getattr(source_card, "owner_character_id", "")):
+        from game.reward import get_card_reward_pool
+        return get_card_reward_pool(run_state)
     if source_card is None:
         result = []
         for card_id in filter_card_ids(CARD_REWARD_POOL):

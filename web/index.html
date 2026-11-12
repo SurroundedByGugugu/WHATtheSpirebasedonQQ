@@ -31,13 +31,21 @@
     <section id="start" hidden>
       <div class="section-heading"><div><span class="eyebrow">CHOOSE YOUR CHARACTER</span><h1>角色选择</h1></div><p>*本质自娱自乐的oc企划<br>原作向内容为了可玩性进行了基础填充</p></div>
       <div class="private-content-options">
-        <label for="private-content">本场是否启用私货要素</label>
+        <label for="private-content">本场内容模块</label>
         <select id="private-content">
-          <option value="on">启用：包含私货角色与内容</option>
-          <option value="off">关闭：仅原作角色与 STS1 / STS2 内容</option>
+          <option value="private">引入私货：原作与私货角色、内容</option>
+          <option value="original">纯原作：仅 STS1 / STS2 内容</option>
+          <option value="ats">ATS：白夜极光 · Alchemy the Spire</option>
+          <option value="private-quiz">【私用自留】</option>
         </select>
         <p id="private-content-hint" class="hint">开局后本场设置固定。</p>
       </div>
+      <section id="ats-setup" class="panel ats-setup" hidden aria-labelledby="ats-setup-title">
+        <h2 id="ats-setup-title">光灵角色库</h2>
+        <p class="hint">本局卡池 = 所选光灵卡牌 + 空裔公共基础卡牌。遗物、怪物、事件和地图沿用纯原作内容。</p>
+        <div class="ats-setup-controls"><label for="ats-count">本局光灵数量</label><input id="ats-count" type="number" min="1" step="1" value="10"><button id="ats-count-apply" type="button" data-ui-action="true">设置数量</button><button id="ats-random" data-command="/card ats random">随机选择</button><button id="ats-clear" data-command="/card ats clear">清空选择</button></div>
+        <p id="ats-selection-summary" aria-live="polite"></p><div id="ats-aurorians" class="choices"></div><p id="ats-setup-reason" class="hint"></p>
+      </section>
       <div id="characters" class="character-sections"></div>
       <p class="local-note">游戏在当前标签页内运行。刷新或关闭页面会结束本局。首次载入需要网络。</p>
     </section>
@@ -51,6 +59,7 @@
           <section id="player-panel" class="panel player-panel" aria-labelledby="player-panel-title" hidden>
             <div class="player-panel-heading"><h2 id="player-panel-title">角色状态</h2><div id="player-vitals" class="player-vitals" aria-label="生命、能量与格挡"></div><span id="stance-badge" class="stance-badge" hidden></span><button id="zone-badge" class="zone-badge" type="button" hidden></button></div>
             <p id="player-status" class="status-text" aria-live="polite"></p>
+            <div id="ats-status" class="ats-status" hidden><p id="ats-distance"></p><div id="ats-grid" class="ats-grid" role="group" aria-label="光色格子，4 行 5 列"></div><p id="ats-counts" class="hint"></p><p class="hint">格子仅在战斗开始时随机生成；之后由卡牌或遗物改变。彩色可视为任意色。</p></div>
             <div id="orb-panel" class="orb-panel" hidden><p id="orb-label" class="orb-label"></p><div id="orb-slots" class="orb-slots" role="group" aria-label="充能球与球槽，左侧优先激发"></div></div>
           </section>
           <section id="selection-panel" class="panel selection-panel" aria-label="待处理选择" hidden><h2 id="selection-title" tabindex="-1"></h2><p id="selection-hint" class="hint"></p><div id="selection-options" class="choices"></div><div id="selection-submit" class="selection-submit"></div></section>

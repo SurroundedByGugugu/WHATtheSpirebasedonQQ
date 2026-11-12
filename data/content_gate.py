@@ -14,6 +14,38 @@ import contextvars
 PRIVATE_CONTENT_DEFAULT_ENABLED = True
 PRIVATE_CONTENT_SESSION_SETTINGS = {}
 _CURRENT_SESSION_ID = contextvars.ContextVar("private_content_session_id", default=None)
+_CURRENT_RUN = contextvars.ContextVar("content_run", default=None)
+CONTENT_MODE_SESSION_SETTINGS = {}
+CONTENT_MODE_NAMES = {"original": "纯原作", "private": "引入私货", "ats": "ATS · Alchemy the Spire"}
+
+
+def get_content_mode(session_id=None, run_state=None):
+    run = run_state if run_state is not None else _CURRENT_RUN.get()
+    # 显式查询另一会话时，不借用当前执行中的 Run 设置。
+    if run_state is None and session_id is not None and normalize_session_id(session_id) != getattr(run, "session_id", None):
+        run = None
+    mode = getattr(run, "content_mode", None)
+    if mode in CONTENT_MODE_NAMES:
+        return mode
+    session_id = normalize_session_id(session_id) or normalize_session_id(_CURRENT_SESSION_ID.get())
+    if CONTENT_MODE_SESSION_SETTINGS.get(session_id) == "ats":
+        return "ats"
+    enabled = PRIVATE_CONTENT_SESSION_SETTINGS.get(session_id, PRIVATE_CONTENT_DEFAULT_ENABLED)
+    return "private" if enabled else "original"
+
+
+def set_content_mode(mode, session_id=None):
+    if mode not in CONTENT_MODE_NAMES:
+        raise ValueError("模块必须为 original、private 或 ats。")
+    session_id = normalize_session_id(session_id) or normalize_session_id(_CURRENT_SESSION_ID.get())
+    if mode == "ats":
+        CONTENT_MODE_SESSION_SETTINGS[session_id] = mode
+    else:
+        set_private_content_enabled(mode == "private", session_id)
+
+
+def current_content_run():
+    return _CURRENT_RUN.get()
 
 PRIVATE_CHARACTER_IDS = {
     'character.lumine', 'character.yoirine', 'character.suzuri', 'character.lizhou',
@@ -157,6 +189,7 @@ def set_private_content_settings(default_enabled=None, session_settings=None):
         PRIVATE_CONTENT_DEFAULT_ENABLED = bool(default_enabled)
 
     if session_settings is not None:
+        CONTENT_MODE_SESSION_SETTINGS.clear()
         cleaned = {}
         for session_id, enabled in session_settings.items():
             session_id = normalize_session_id(session_id)
@@ -166,14 +199,7 @@ def set_private_content_settings(default_enabled=None, session_settings=None):
 
 
 def is_private_content_enabled(session_id=None):
-    session_id = normalize_session_id(session_id)
-    if session_id is None:
-        session_id = normalize_session_id(_CURRENT_SESSION_ID.get())
-
-    if session_id is not None and session_id in PRIVATE_CONTENT_SESSION_SETTINGS:
-        return bool(PRIVATE_CONTENT_SESSION_SETTINGS[session_id])
-
-    return bool(PRIVATE_CONTENT_DEFAULT_ENABLED)
+    return get_content_mode(session_id) == "private"
 
 
 def set_private_content_enabled(enabled, session_id=None):
@@ -182,6 +208,8 @@ def set_private_content_enabled(enabled, session_id=None):
     session_id = normalize_session_id(session_id)
     if session_id is None:
         session_id = normalize_session_id(_CURRENT_SESSION_ID.get())
+
+    CONTENT_MODE_SESSION_SETTINGS.pop(session_id, None)
 
     if session_id is None:
         PRIVATE_CONTENT_DEFAULT_ENABLED = bool(enabled)
@@ -195,11 +223,13 @@ def get_private_content_status_text(session_id=None):
 
 
 @contextlib.contextmanager
-def private_content_session(session_id):
+def private_content_session(session_id, run_state=None):
     token = _CURRENT_SESSION_ID.set(normalize_session_id(session_id))
+    run_token = _CURRENT_RUN.set(run_state)
     try:
         yield
     finally:
+        _CURRENT_RUN.reset(run_token)
         _CURRENT_SESSION_ID.reset(token)
 
 
@@ -235,20 +265,45 @@ def is_private_content(kind, content_id):
     return False
 
 
-def is_content_enabled(kind, content_id):
-    return is_private_content_enabled() or not is_private_content(kind, content_id)
+def is_content_enabled(kind, content_id, run_state=None):
+    from data.ats.registry import is_ats_id, NAVIGATOR_ID, selected_owners
+    run = run_state if run_state is not None else _CURRENT_RUN.get()
+    mode = get_content_mode(run_state=run)
+    ats_content = is_ats_id(content_id)
+    template = None
+    if kind in ("card", "relic", "potion"):
+        if kind == "card":
+            from data.card.AAAregistry import CARD_REGISTRY as registry
+        elif kind == "relic":
+            from data.relic.AAAregistry import RELIC_REGISTRY as registry
+        else:
+            from data.potion.AAAregistry import POTION_REGISTRY as registry
+        factory = registry.get(content_id)
+        template = factory() if factory else None
+        ats_content = ats_content or is_ats_id(getattr(template, "owner_character_id", ""))
+    if ats_content:
+        if mode != "ats":
+            return False
+        owner = getattr(template, "owner_character_id", "")
+        return not (kind == "card" and run is not None and owner and owner not in selected_owners(run))
+    if mode == "ats":
+        if kind == "character":
+            return content_id == NAVIGATOR_ID
+        if kind == "card" and getattr(template, "owner_character_id", ""):
+            return False
+    return mode == "private" or not is_private_content(kind, content_id)
 
 
-def filter_content_ids(kind, content_ids):
+def filter_content_ids(kind, content_ids, run_state=None):
     return [
         content_id
         for content_id in content_ids
-        if is_content_enabled(kind, content_id)
+        if is_content_enabled(kind, content_id, run_state=run_state)
     ]
 
 
-def filter_card_ids(card_ids):
-    return filter_content_ids("card", card_ids)
+def filter_card_ids(card_ids, run_state=None):
+    return filter_content_ids("card", card_ids, run_state=run_state)
 
 
 def filter_relic_ids(relic_ids):

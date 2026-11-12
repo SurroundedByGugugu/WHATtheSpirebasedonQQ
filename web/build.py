@@ -1,6 +1,7 @@
 """Build versioned static assets without modifying the original game source."""
 from pathlib import Path
 import hashlib
+import importlib.util
 import json
 import shutil
 import zipfile
@@ -18,6 +19,10 @@ def replace_reference(text, old, new):
 
 
 def build():
+    quiz_spec = importlib.util.spec_from_file_location("private_quiz_build", ROOT / "private_quiz" / "build.py")
+    quiz_module = importlib.util.module_from_spec(quiz_spec)
+    quiz_spec.loader.exec_module(quiz_module)
+    quiz_assets = quiz_module.build_assets()
     missing = [name for name in (*ASSETS, "bridge.py") if not (WEB / name).is_file()]
     if missing:
         raise SystemExit("Missing web source files: " + ", ".join(missing))
@@ -39,6 +44,7 @@ def build():
     emitted = {"engine.zip"}
 
     def emit(name, content):
+        (DIST / name).parent.mkdir(parents=True, exist_ok=True)
         (DIST / name).write_text(content, encoding="utf-8")
         emitted.add(name)
 
@@ -64,6 +70,8 @@ def build():
     index = replace_reference(index, "./style.css", f"./style.{version}.css")
     emit("index.html", index)
     emit("_headers", sources["_headers"])
+    for name, content in quiz_assets.items():
+        emit(name, content)
     with zipfile.ZipFile(WEB / "cloudflare-upload.zip", "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(emitted):
             archive.write(DIST / name, name)

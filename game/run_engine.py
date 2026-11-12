@@ -119,7 +119,14 @@ from game.node.node_treasure import (
     take_treasure_item, skip_unclaimed_treasure,
 )
 
-def start_run(session_id, character_id="character.test", seed=DEBUG_SEED):
+def start_run(session_id, character_id="character.test", seed=DEBUG_SEED,
+              ats_aurorian_ids=(), ats_aurorian_count=10):
+    from data.content_gate import private_content_session
+    with private_content_session(session_id):
+        return _start_run(session_id, character_id, seed, ats_aurorian_ids, ats_aurorian_count)
+
+
+def _start_run(session_id, character_id, seed, ats_aurorian_ids, ats_aurorian_count):
     """
     创建一局新的 Run，并自动进入第一个路线节点。
     """
@@ -128,6 +135,15 @@ def start_run(session_id, character_id="character.test", seed=DEBUG_SEED):
     else:
         run_seed = int(seed)
     character = create_character(character_id)
+    from data.content_gate import get_content_mode
+    from data.ats.registry import NAVIGATOR_ID, build_starting_deck
+    mode = get_content_mode(session_id)
+    if mode == "ats":
+        if character_id != NAVIGATOR_ID:
+            raise ValueError("ATS 模块仅使用空裔角色。")
+        character.starting_deck_ids = build_starting_deck(ats_aurorian_ids, ats_aurorian_count)
+    elif character_id == NAVIGATOR_ID:
+        raise ValueError("请先切换到 ATS 模块。")
     max_potion_slots = getattr(character, "max_potion_slots", 3)
     starting_deck_ids = filter_card_ids(getattr(character, "starting_deck_ids", []))
     starting_relic_ids = filter_relic_ids(getattr(character, "starting_relic_ids", []))
@@ -138,6 +154,9 @@ def start_run(session_id, character_id="character.test", seed=DEBUG_SEED):
         run_seed=run_seed,
         session_id=session_id,
         character_id=character.character_id,
+        content_mode=mode,
+        ats_aurorian_ids=tuple(ats_aurorian_ids) if mode == "ats" else (),
+        ats_aurorian_count=ats_aurorian_count if mode == "ats" else 10,
         character_name=character.name,
         max_hp=character.max_hp,
         hp=character.max_hp,
@@ -152,7 +171,9 @@ def start_run(session_id, character_id="character.test", seed=DEBUG_SEED):
     prepare_visible_boss_for_route(run_state, seed=seed, act=1)
     if run_state.route_nodes:
         run_state.current_node_id = run_state.route_nodes[0].node_id
-    enter_reply = enter_current_node(run_state, seed=seed)
+    from data.content_gate import private_content_session
+    with private_content_session(session_id, run_state):
+        enter_reply = enter_current_node(run_state, seed=seed)
     reply = []
     reply.append("新的路线开始。")
     boss_name = getattr(run_state, "boss_name", "")

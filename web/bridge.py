@@ -1,9 +1,9 @@
 """Browser-only adapter. The original game and QQ entry point stay untouched."""
 import json
 
-from app.game_service import GameService, CHARACTER_CHOICES
+from app.game_service import GameService
 from data.character.AAAregistry import create_character
-from data.content_gate import private_content_session, is_private_content_enabled
+from data.content_gate import private_content_session, is_private_content_enabled, get_content_mode, is_content_enabled
 from game.card_cost import get_card_current_cost
 from game.card_preview import format_card_actual_preview
 from game.display_names import format_card_display_name
@@ -280,9 +280,11 @@ def node_actions(run):
 
 def character_choices():
     choices = []
-    for choice in CHARACTER_CHOICES:
+    for choice in service.module_character_choices():
+        if not is_content_enabled("character", choice["character_id"]):
+            continue
         character = create_character(choice["character_id"])
-        status = {'character.lumine': '【已停工】', 'character.suzuri': '【施工中】'}.get(choice['character_id'], '')
+        status = {'character.lumine': '【已停工】', 'character.suzuri': '【施工中】', 'character.ats.navigator': '【框架施工中】'}.get(choice['character_id'], '')
         choices.append({**choice, "developmentStatus": status,
                         "maxHp": character.max_hp, "startingGold": character.starting_gold})
     return choices
@@ -303,6 +305,7 @@ def combat_status(battle):
                      "summary": summaries[index]})
     zone = battle.active_zone
     return {
+        "ats": battle.ats.snapshot() if battle.ats is not None else None,
         "stance": stance, "stanceName": STANCE_NAMES.get(stance, stance),
         "showStance": player.character_id == "character.watcher" or stance != "none",
         "orbCapacity": container.capacity, "orbs": orbs, "focus": player.statuses.get("focus"),
@@ -323,8 +326,11 @@ def compendium():
                     cost=card.cost, cardType=card.card_type, **card_metadata(card))
 
     cards, relics = [], []
+    from data.ats.registry import is_ats_id
     for entry_id in CARD_REGISTRY:
         card = create_card(entry_id)
+        if (is_ats_id(entry_id) or is_ats_id(card.owner_character_id)) and get_content_mode() != "ats":
+            continue
         entry = dict(id=entry_id, owner=card.owner_character_id,
                      story=CARD_STORIES.get(entry_id, ""), **card_entry(card))
         entry["upgrade"] = card_entry(upgrade_card(card)) if has_upgrade(card) else None
@@ -383,7 +389,16 @@ def compendium():
 
 def snapshot(reply=""):
     run = service.get_run(SESSION)
+    with private_content_session(SESSION, run if run and not run.run_over else None):
+        return _snapshot(reply)
+
+
+def _snapshot(reply=""):
+    run = service.get_run(SESSION)
+    from app.ats_setup import setup_view
     result = {"reply": reply, "characters": character_choices(), "run": None,
+              "contentMode": get_content_mode(SESSION),
+              "atsSetup": setup_view(service, SESSION) if get_content_mode(SESSION) == "ats" else None,
               "privateContentEnabled": is_private_content_enabled(SESSION),
               "privateContentLocked": bool(run and not run.run_over),
               "confirmation": SESSION in service.pending_confirmations}
@@ -393,6 +408,8 @@ def snapshot(reply=""):
     player = battle.player if battle else run
     node = run.get_current_node()
     state = {
+        "contentMode": run.content_mode,
+        "atsAurorians": list(run.ats_aurorian_ids),
         "name": run.character_name, "hp": player.hp, "maxHp": player.max_hp,
         "gold": run.gold, "block": getattr(player, "block", 0),
         "energy": getattr(player, "cost", 0), "maxEnergy": player.max_cost,
@@ -473,7 +490,7 @@ def dispatch(command=""):
         previous_ids = {id(item) for _, item in previous_objects}
         reply = service.handle_message(SESSION, USER, command) if command else ""
         result = snapshot(reply or ("未识别命令，输入 /card help 查看帮助。" if command else ""))
-        if not command:
+        if not command or (len(parts) > 1 and parts[1].lower() in {"mode", "模块", "private", "私货"}):
             result["compendium"] = compendium()
         current_run = service.get_run(SESSION)
         result["acquired"] = []
@@ -486,7 +503,9 @@ def dispatch(command=""):
         return json.dumps(result, ensure_ascii=False)
 
 WEB_HELP = """单人冒险指令（编号从 0 开始）
-/card new 0  选角色开局（0 铁甲战士 / 1 静默猎手 / 2 昼 / 3 Yoirine / 4 Suzuri）
+/card mode original/private/ats  选择内容模块
+/card ats list/count/select/random  查看光灵库、设置数量、选择本局光灵
+/card new 0  选角色开局；ATS 模块中 0 为独立角色空裔
 /card view  当前状态；/card route  地图；/card deck  牌库
 /card play 0 1  打出手牌 0，目标敌人 1；/card end  结束回合
 /card next 0  选择下一层列号 0

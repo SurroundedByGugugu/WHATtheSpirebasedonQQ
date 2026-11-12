@@ -1904,6 +1904,20 @@ def get_card_reward_pool(run_state, include_colorless=False, include_test_cards=
     - 无色卡只在显式 include_colorless=True 时进入，不属于普通三选一奖励
     - 默认排除 starting / status / test
     """
+    from data.content_gate import get_content_mode
+    if get_content_mode(run_state=run_state) == "ats":
+        from data.ats.registry import selected_owners
+        owners = selected_owners(run_state)
+        result = []
+        for card_id in filter_card_ids(CARD_REGISTRY, run_state=run_state):
+            card = create_card(card_id)
+            if card.quantity not in CARD_REWARD_QUANTITIES or card.card_type not in ("attack", "skill", "power"):
+                continue
+            if card.owner_character_id in owners or (include_colorless and not card.owner_character_id):
+                result.append(card_id)
+        # ATS 空池保持为空；棱镜碎片也不能绕过本局光灵名单。
+        return result
+
     current_character_id = getattr(run_state, "character_id", "")
     result = []
     has_prismatic = (not ignore_prismatic) and has_run_relic(run_state, "relic.prismatic_shard")

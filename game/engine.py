@@ -298,6 +298,8 @@ def start_battle(session_id, character_id="character.test", enemy_ids=None, seed
     )
     from game.defect import initialize_battle
     initialize_battle(game_state)
+    from game.ats import initialize_battle as initialize_ats_battle
+    initialize_ats_battle(game_state, seed)
     logs.extend(dispatch_event(game_state, EVENT_BATTLE_START, context))
     logs.append(format_enemy_start_info(enemies, game_state))
     from game.orbs import trigger_passives
@@ -367,6 +369,8 @@ def start_battle_with_player(session_id, character_id, player, enemy_ids=None, s
     )
     from game.defect import initialize_battle
     initialize_battle(game_state)
+    from game.ats import initialize_battle as initialize_ats_battle
+    initialize_ats_battle(game_state, seed)
     logs.extend(dispatch_event(game_state, EVENT_BATTLE_START, context))
     logs.append(format_enemy_start_info(enemies, game_state))
     from game.orbs import trigger_passives
@@ -5021,6 +5025,8 @@ def continue_end_turn_after_player_turn_end(game_state, logs=None):
         logs = []
     # 进入下一回合
     game_state.turn_count += 1
+    if game_state.ats is not None:
+        game_state.ats.start_turn()
     game_state.player_card_type_played_counts_this_turn = make_empty_player_card_type_played_counts()
     game_state.player_discarded_cards_this_turn = 0
     game_state.player_lost_hp_this_turn = False

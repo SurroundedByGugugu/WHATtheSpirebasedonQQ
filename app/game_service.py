@@ -94,6 +94,8 @@ from data.content_gate import (
     set_private_content_enabled,
     is_private_content_enabled,
     is_private_content,
+    get_content_mode, set_content_mode, CONTENT_MODE_NAMES,
+    private_content_session, is_content_enabled,
 )
 from game.multiplayer.service import MultiRoomService
 from game.pvp.service import PvpRoomService
@@ -127,7 +129,7 @@ CHARACTER_CHOICES = [
     },
     {"index": 5, "character_id": "character.defect", "name": "故障机器人"},
     {"index": 6, "character_id": "character.watcher", "name": "观者"},
-    {"index": 7, "character_id": "character.lizhou", "name": "李昼"}
+    {"index": 7, "character_id": "character.lizhou", "name": "李昼"},
 ]
 
 class GameService(object):
@@ -152,6 +154,7 @@ class GameService(object):
         self.sessions = {}
         self.session_owners = {}
         self.pending_confirmations = {}
+        self.ats_setups = {}
         self.multiplayer_service = MultiRoomService()
         self.pvp_service = PvpRoomService()
 
@@ -236,6 +239,7 @@ class GameService(object):
 
     def is_known_card_command(self, command):
         return command in {
+            "mode", "模块", "ats", "光灵",
             "help", "帮助",
             "plate", "plating", "镀层", "选择镀层",
             "characters", "character", "chars", "角色", "角色选择", "查看角色",
@@ -309,6 +313,11 @@ class GameService(object):
         }
 
     def handle_message(self, session_id, user_id, raw_message):
+        run = self.get_run(session_id)
+        with private_content_session(session_id, run if run and not run.run_over else None):
+            return self._handle_message(session_id, user_id, raw_message)
+
+    def _handle_message(self, session_id, user_id, raw_message):
         """
         处理一条文本命令。
         不认识 QQ，不认识 LLOB。
@@ -355,6 +364,25 @@ class GameService(object):
         if command in ("private", "私货"):
             return self.handle_private_content_command(session_id, parts)
 
+        if command in ("mode", "模块"):
+            if len(parts) < 3:
+                return "当前模块：" + CONTENT_MODE_NAMES[get_content_mode(session_id)]
+            run = self.get_run(session_id)
+            if run and not run.run_over:
+                return "本场模块已固定，结束本局后可修改。"
+            try:
+                set_content_mode(parts[2].lower(), session_id)
+            except ValueError as exc:
+                return str(exc)
+            return "当前模块：" + CONTENT_MODE_NAMES[get_content_mode(session_id)]
+
+        if command in ("ats", "光灵"):
+            from app.ats_setup import handle_setup_command
+            return handle_setup_command(self, session_id, parts)
+
+        if get_content_mode(session_id) == "ats" and command in ("multi", "mp", "多人", "联机", "pvp", "对战", "演绎"):
+            return "ATS 基础框架目前仅支持单人 Run。"
+
         if command in ("multi", "mp", "多人", "联机"):
             return self.multiplayer_service.handle_message(session_id, user_id, parts)
 
@@ -363,10 +391,22 @@ class GameService(object):
 
         if command == "new":
             character_id = self.resolve_character_id(parts)
+            if len(parts) < 3 and get_content_mode(session_id) == "ats":
+                character_id = "character.ats.navigator"
             if character_id is None:
                 return "角色编号无效。\n{}".format(self.character_choices_text())
-            if not is_private_content_enabled(session_id) and is_private_content('character', character_id):
-                return "本场已关闭私货要素，只能选择原作角色。开局前可使用 /card private on 开启。"
+            if not is_content_enabled('character', character_id):
+                if get_content_mode(session_id) == "original":
+                    return "本场只能选择原作角色。开局前使用 /card mode private 或 /card mode ats 切换模块。"
+                return "该角色不属于当前模块，请在开局前使用 /card mode original|private|ats 切换。"
+            from app.ats_setup import setup_for
+            setup = setup_for(self, session_id)
+            if get_content_mode(session_id) == "ats":
+                from data.ats.registry import build_starting_deck
+                try:
+                    build_starting_deck(setup['ids'], setup['count'])
+                except ValueError as exc:
+                    return str(exc)
 
             current_run = self.get_run(session_id)
 
@@ -375,6 +415,8 @@ class GameService(object):
                 run_state, reply = start_run(
                     session_id=session_id,
                     character_id=character_id,
+                    ats_aurorian_ids=setup['ids'],
+                    ats_aurorian_count=setup['count'],
                     seed=DEBUG_SEED
                 )
                 self.set_run(session_id, run_state, user_id)
@@ -1257,9 +1299,14 @@ class GameService(object):
 
             owner_user_id = pending.get("owner_user_id") or self.get_owner(session_id)
 
+            from app.ats_setup import setup_for
+            setup = setup_for(self, session_id)
+
             run_state, reply = start_run(
                 session_id=session_id,
                 character_id=character_id,
+                ats_aurorian_ids=setup['ids'],
+                ats_aurorian_count=setup['count'],
                 seed=DEBUG_SEED
             )
             self.set_run(session_id, run_state, owner_user_id)
@@ -1414,6 +1461,12 @@ class GameService(object):
             format_card_reward_choice(card)
         )
 
+    def module_character_choices(self):
+        if get_content_mode() == "ats":
+            from app.ats_setup import ATS_CHARACTER_CHOICES
+            return ATS_CHARACTER_CHOICES
+        return CHARACTER_CHOICES
+
     def resolve_character_id(self, parts):
         """
         /card new [角色编号或角色ID]
@@ -1421,7 +1474,7 @@ class GameService(object):
         测试角色仅供内部测试房使用，不进入公开角色列表。
         """
         if len(parts) < 3:
-            return CHARACTER_CHOICES[0]["character_id"]
+            return self.module_character_choices()[0]["character_id"]
 
         raw_value = parts[2].strip()
 
@@ -1431,19 +1484,19 @@ class GameService(object):
             index = None
 
         if index is not None:
-            for item in CHARACTER_CHOICES:
+            for item in self.module_character_choices():
                 if item["index"] == index:
                     return item["character_id"]
             return None
 
-        for item in CHARACTER_CHOICES:
+        for item in self.module_character_choices():
             if raw_value == item["character_id"]:
                 return item["character_id"]
 
         return None
     
     def get_character_display_name(self, character_id):
-        for item in CHARACTER_CHOICES:
+        for item in self.module_character_choices():
             if item["character_id"] == character_id:
                 return "{} ({})".format(item["name"], item["character_id"])
         return character_id
@@ -1452,7 +1505,9 @@ class GameService(object):
         lines = []
         lines.append("=== 可选角色 ===")
 
-        for item in CHARACTER_CHOICES:
+        for item in self.module_character_choices():
+            if not is_content_enabled("character", item["character_id"]):
+                continue
             lines.append("[{}] {} ".format(
                 item["index"],
                 item["name"],
@@ -2031,7 +2086,9 @@ class GameService(object):
             "当前版本：v26.10.05",
             "",
             "/card characters 查看可选角色",
-            "/card private on/off      控制当前会话是否启用私货内容，默认开启",
+            "/card mode original/private/ats      选择纯原作、引入私货或 ATS 模块",
+            "/card ats list/count/select/random   查看光灵库、设置数量与选择本局光灵",
+            "/card private on/off      兼容旧开关，对应 private/original",
             "/card new 0      选择 0 号铁甲战士并开始游戏",
             "/card view       查看战斗状态和手牌",
             "/card run        查看角色 hp/金币/药水/遗物 总览",

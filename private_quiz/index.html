@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#13191b">
+  <title>私用自留 · 时政练习</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./bank.js"></script>
+  <script defer src="./core.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header><a href="../">← 返回 WHAT the Spire</a><span>私用自留</span></header>
+  <main>
+    <section class="intro"><p class="eyebrow">一点积累 · 一点进步</p><h1>时政练习</h1><p id="bank-status" role="status">正在载入题库…</p></section>
+    <section class="panel" aria-labelledby="setup-title">
+      <h2 id="setup-title">开始一轮练习</h2>
+      <div class="setup"><button id="random" class="primary" disabled>随机 50 题</button><label>按分类<select id="category" disabled></select></label><button id="by-category" disabled>练习此分类</button></div>
+      <p class="muted">每轮选项随机排列。点击即判分；刷新、重新开始或离开后清空作答。</p>
+      <label class="search-label" for="search">搜索题目</label><input id="search" type="search" placeholder="搜索题干、选项、分类或标签，如：建交、核电、选非题" disabled>
+      <p class="muted">多个关键词用空格分隔，同时匹配。每题按主要考点分类，并附题型与专题标签。</p>
+      <div id="search-results" hidden><p id="search-count" role="status"></p><div id="results" class="results"></div></div>
+    </section>
+    <section id="practice" class="practice" hidden>
+      <article class="panel question-panel">
+        <div class="question-meta"><span id="round-title"></span><span id="position"></span></div>
+        <h2 id="question" tabindex="-1"></h2><p id="tags" class="muted"></p>
+        <div id="options" class="options" role="group" aria-label="单选答案"></div>
+        <p id="feedback" role="status" aria-live="polite"></p>
+        <div class="navigation"><button id="previous">← 上一题</button><button id="next">下一题 →</button><button id="finish">查看本轮统计</button></div>
+        <p id="summary" role="status" hidden></p>
+      </article>
+      <aside class="panel"><h2>本轮题号</h2><p id="progress"></p><p class="muted">✓ 答对 · × 答错 · 无符号未答</p><nav id="numbers" class="numbers" aria-label="题号列表"></nav></aside>
+    </section>
+    <noscript>请启用 JavaScript 后使用刷题功能。</noscript>
+  </main>
+</body>
+</html>

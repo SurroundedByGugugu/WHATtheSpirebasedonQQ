@@ -22,6 +22,8 @@ def _alive_enemy_parts(game_state, card, amount_spec, effect_context, attack_typ
             attack_type=attack_type,
             attack_element=attack_element
         )
+        from game.ats import scale_damage
+        value = scale_damage(game_state, game_state.player, enemy, value)
         parts.append("[{}]{}".format(index, value))
 
     return parts

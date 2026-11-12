@@ -8,9 +8,9 @@ const assert = require('node:assert/strict');
   const responses = JSON.parse(execFileSync('python', ['-B', '-c', `
 import json
 from web.bridge import dispatch
-commands = ['', '/card private off', '/card private on', '/card new 0']
+commands = ['', '/card mode original', '/card mode private', '/card new 0']
 print(json.dumps({cmd: json.loads(dispatch(cmd)) for cmd in commands}))
-`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }));
+`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }));
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -33,11 +33,11 @@ print(json.dumps({cmd: json.loads(dispatch(cmd)) for cmd in commands}))
     assert.equal(await page.locator('#characters button').count(), 8);
     assert.match(await page.locator('#characters').innerText(), /昼·里辛塔法【已停工】/);
     assert.match(await page.locator('#characters').innerText(), /Suzuri【施工中】/i);
-    await page.locator('#private-content').selectOption('off');
+    await page.locator('#private-content').selectOption('original');
     await page.waitForFunction(() => document.querySelectorAll('#characters button').length === 4);
     assert.equal(await page.locator('.custom-characters').count(), 0);
-    assert.equal(await page.locator('#private-content').inputValue(), 'off');
-    await page.locator('#private-content').selectOption('on');
+    assert.equal(await page.locator('#private-content').inputValue(), 'original');
+    await page.locator('#private-content').selectOption('private');
     await page.waitForFunction(() => document.querySelectorAll('#characters button').length === 8);
     await page.locator('.original-characters button').first().click();
     await page.locator('#game:not([hidden])').waitFor();

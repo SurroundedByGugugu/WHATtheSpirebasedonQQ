@@ -119,6 +119,7 @@ class GameState:
     # 本场战斗中，击败盗贼后可以返还的被偷金币。
     # 每个元素形如：{"source": "抢劫的", "amount": 15}
     stolen_gold_rewards: List[Any] = field(default_factory=list)
+    ats: Any = None
 
     def get_alive_enemies(self):
         return [enemy for enemy in self.enemies if enemy.is_alive()]
@@ -173,6 +174,8 @@ class GameState:
         lines.append("=== 战斗状态 ===")
         lines.append("回合：{}".format(self.turn_count))
         lines.append(self.player.status_text())
+        if self.ats is not None:
+            lines.append(self.ats.status_text())
         from game.pending_choice import format_pending_choice_hint
         pending_hint = format_pending_choice_hint(self)
         if pending_hint:

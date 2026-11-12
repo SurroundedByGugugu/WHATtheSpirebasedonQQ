@@ -753,6 +753,8 @@ CARD_REGISTRY.update(LIZHOU_CARD_REGISTRY)
 
 from data.card.crystal_expansion import CRYSTAL_CARD_REGISTRY
 CARD_REGISTRY.update(CRYSTAL_CARD_REGISTRY)
+from data.ats.registry import ATS_CARD_REGISTRY
+CARD_REGISTRY.update(ATS_CARD_REGISTRY)
 
 def create_card(card_id):
     create_func = CARD_REGISTRY.get(card_id)

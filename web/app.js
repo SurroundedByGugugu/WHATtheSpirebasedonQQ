@@ -256,7 +256,7 @@ function showPotion(potion, index) {
 }
 function setBusy(value) {
   busy = value;
-  document.querySelectorAll("[data-command], [data-ui-action], #command-form button, #command, #new-run, #private-content").forEach((node) => {
+  document.querySelectorAll("[data-command], [data-ui-action], #command-form button, #command, #new-run, #private-content, #ats-count").forEach((node) => {
     node.disabled = value || !ready || node.dataset.blocked === "true";
   });
   $("connection").textContent = value ? "正在处理…" : "准备就绪";
@@ -289,7 +289,10 @@ function renderCharacters(characters) {
   const original = originalCharacterIds.map((id) => characters.find((character) => character.character_id === id)).filter(Boolean);
   const custom = state.privateContentEnabled === false ? [] : characters.filter((character) => !originalCharacterIds.includes(character.character_id));
   let position = 0;
-  for (const [title, group, className] of [["原作角色", original, "original-characters"], ["私货角色", custom, "custom-characters"]]) {
+  const groups = state.contentMode === "ats"
+    ? [["Alchemy the Spire", characters, "ats-characters"]]
+    : [["原作角色", original, "original-characters"], ["私货角色", custom, "custom-characters"]];
+  for (const [title, group, className] of groups) {
     if (!group.length) continue;
     const section = el("section", undefined, "character-group " + className);
     const heading = el("h2", title, "character-group-title");
@@ -297,8 +300,9 @@ function renderCharacters(characters) {
     section.setAttribute("aria-labelledby", heading.id);
     const grid = el("div", undefined, "characters");
     for (const character of group) {
-      const code = characterCodes[character.character_id] || "TRAVELER";
+      const code = character.character_id === "character.ats.navigator" ? "NAVIGATOR" : characterCodes[character.character_id] || "TRAVELER";
       const card = button("", "/card new " + character.index, "character character-" + character.index);
+      if (state.contentMode === "ats") blockButton(card, !state.atsSetup?.ready);
       const description = `最大生命 ${character.maxHp} · 初始金币 ${character.startingGold}`;
       card.append(el("span", String(++position).padStart(2, "0"), "character-number"), el("span", code, "eyebrow"),
         el("h2", character.name + (character.developmentStatus || "")), el("p", description), el("span", "以此角色出发 →", "character-action"));
@@ -306,6 +310,24 @@ function renderCharacters(characters) {
     }
     section.append(heading, grid);
     $("characters").append(section);
+  }
+}
+function renderAtsSetup(setup) {
+  $("ats-setup").hidden = !setup;
+  if (!setup) return;
+  $("ats-count").value = setup.count;
+  for (const id of ["ats-count", "ats-count-apply", "ats-random", "ats-clear"]) blockButton($(id), setup.locked);
+  $("ats-selection-summary").textContent = `已选 ${setup.selected.length} / ${setup.count} 名光灵` + (setup.locked ? " · 本局已锁定" : "");
+  $("ats-setup-reason").textContent = setup.reason || "选人及初始牌组配置完成，可以出发。";
+  $("ats-aurorians").replaceChildren();
+  if (!setup.aurorians.length) $("ats-aurorians").append(el("p", "光灵角色库待填充。空裔计划有 20–30 张公共基础卡，每名光灵计划有 3–6 张卡。", "hint"));
+  for (const item of setup.aurorians) {
+    const selected = setup.selected.includes(item.id);
+    const node = button((selected ? "已选 · " : "选择 · ") + item.name, "/card ats toggle " + item.id, "choice");
+    node.setAttribute("aria-pressed", String(selected));
+    node.title = item.description;
+    blockButton(node, setup.locked || (!selected && setup.selected.length >= setup.count));
+    $("ats-aurorians").append(node);
   }
 }
 function renderHints(text) {
@@ -336,6 +358,19 @@ function renderCombatStatus(run) {
   panel.dataset.zone = combat.zone?.element || "none";
   panel.dataset.extreme = String(Boolean(combat.zone?.extreme));
   $("player-status").textContent = run.status || "无状态";
+  const ats = combat.ats;
+  $("ats-status").hidden = !ats;
+  $("ats-grid").replaceChildren();
+  if (ats) {
+    const names = { red: "红", blue: "蓝", green: "绿", yellow: "黄", rainbow: "彩" };
+    $("ats-distance").textContent = `距离 ${ats.distance >= 0 ? "+" : ""}${ats.distance} · 双方伤害 ×${ats.damageMultiplier.toFixed(2)} · 每回合向 0 移动 1`;
+    ats.tiles.forEach((row, r) => row.forEach((color, c) => {
+      const tile = el("span", names[color], "ats-tile ats-tile-" + color);
+      tile.setAttribute("aria-label", `第 ${r + 1} 行第 ${c + 1} 列：${names[color]}色`);
+      $("ats-grid").append(tile);
+    }));
+    $("ats-counts").textContent = Object.entries(ats.counts).map(([color, count]) => `${names[color]} ${count}`).join(" · ");
+  }
   $("stance-badge").hidden = !combat.showStance;
   $("stance-badge").textContent = combat.stance === "none" ? "无姿态" : combat.stanceName;
   const zone = $("zone-badge");
@@ -368,10 +403,11 @@ function renderCombatStatus(run) {
 }
 function render(data) {
   state = data;
-  $("private-content").value = data.privateContentEnabled === false ? "off" : "on";
+  $("private-content").value = data.contentMode;
   blockButton($("private-content"), Boolean(data.privateContentLocked));
   $("private-content-hint").textContent = data.privateContentLocked
-    ? "本场设置已固定；结束本局后可修改。" : "关闭后仅可选原作角色，流程不出现私货内容；保留STS与STS2原作内容。开局后本场设置固定。";
+    ? "本场设置已固定；结束本局后可修改。" : "三种模块独立选择；ATS 内容仅在选择 ATS 时出现。开局后模块和光灵名单固定。";
+  renderAtsSetup(data.atsSetup);
   if (data.compendium) {
     catalog = data.compendium;
     $("open-compendium").disabled = false;
@@ -546,7 +582,15 @@ $("new-run").onclick = () => {
 window.addEventListener("beforeunload", (event) => {
   if (state?.run) { event.preventDefault(); event.returnValue = ""; }
 });
-$("private-content").onchange = () => send("/card private " + $("private-content").value);
+$("private-content").onchange = () => {
+  if ($("private-content").value === "private-quiz") {
+    $("private-content").value = state?.contentMode || "private";
+    window.location.assign("./private-quiz/");
+    return;
+  }
+  send("/card mode " + $("private-content").value);
+};
+$("ats-count-apply").onclick = () => { if ($("ats-count").reportValidity()) send("/card ats count " + $("ats-count").value); };
 $("open-compendium").onclick = () => $("compendium-dialog").showModal();
 $("close-compendium").onclick = () => $("compendium-dialog").close();
 $("catalog-kind").onchange = () => updateCatalogFilters(true);

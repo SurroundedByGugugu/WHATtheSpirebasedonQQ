@@ -56,7 +56,7 @@ def preview_enemy_attack_damage(game_state, enemy, base_damage, target_key="play
     if target is None:
         return int(base_damage)
 
-    return apply_modifier_profile(
+    value = apply_modifier_profile(
         value=int(base_damage),
         modifier_profile="attack_damage",
         game_state=game_state,
@@ -67,6 +67,8 @@ def preview_enemy_attack_damage(game_state, enemy, base_damage, target_key="play
         attack_type=attack_type,
         attack_element=attack_element
     )
+    from game.ats import scale_damage
+    return scale_damage(game_state, enemy, target, value)
 
 
 def preview_enemy_block(game_state, enemy, base_block):

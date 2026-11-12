@@ -378,7 +378,8 @@ def create_colored_card_shop_item(rng, owner_character_id, card_type, used_card_
         card_type=card_type,
         quantity=target_quantity,
         unowned_only=False,
-        strict_quantity=True
+        strict_quantity=True,
+        run_state=run_state,
     )
     card_ids = remove_used_ids(card_ids, used_card_ids)
 
@@ -390,7 +391,8 @@ def create_colored_card_shop_item(rng, owner_character_id, card_type, used_card_
             owner_character_id=owner_character_id,
             card_type=card_type,
             unowned_only=False,
-            strict_quantity=False
+            strict_quantity=False,
+            run_state=run_state,
         )
         card_ids = remove_used_ids(card_ids, used_card_ids)
 
@@ -422,7 +424,8 @@ def create_colorless_card_shop_item(rng, target_quantity, used_card_ids=None, ru
     card_ids = get_card_shop_pool(
         unowned_only=True,
         quantity=target_quantity,
-        strict_quantity=True
+        strict_quantity=True,
+        run_state=run_state,
     )
     card_ids = remove_used_ids(card_ids, used_card_ids)
 
@@ -430,7 +433,8 @@ def create_colorless_card_shop_item(rng, target_quantity, used_card_ids=None, ru
     if not card_ids:
         card_ids = get_card_shop_pool(
             unowned_only=True,
-            strict_quantity=False
+            strict_quantity=False,
+            run_state=run_state,
         )
         card_ids = remove_used_ids(card_ids, used_card_ids)
 
@@ -458,7 +462,7 @@ def create_colorless_card_shop_item(rng, target_quantity, used_card_ids=None, ru
     )
 
 
-def get_card_shop_pool(owner_character_id="", card_type=None, quantity=None, unowned_only=False, strict_quantity=True):
+def get_card_shop_pool(owner_character_id="", card_type=None, quantity=None, unowned_only=False, strict_quantity=True, run_state=None):
     """
     获取商店用卡牌池。
 
@@ -471,9 +475,13 @@ def get_card_shop_pool(owner_character_id="", card_type=None, quantity=None, uno
     - strict_quantity=False 时，允许在 SHOP_CARD_FALLBACK_QUANTITIES 内兜底。
     """
     result = []
+    from data.content_gate import get_content_mode, current_content_run
+    from data.ats.registry import selected_owners
+    run_state = run_state if run_state is not None else current_content_run()
+    ats = get_content_mode(run_state=run_state) == "ats"
 
     for card_id in CARD_REGISTRY.keys():
-        if not is_content_enabled("card", card_id):
+        if not is_content_enabled("card", card_id, run_state=run_state):
             continue
         card = create_card(card_id)
         card_owner = getattr(card, "owner_character_id", "")
@@ -488,7 +496,9 @@ def get_card_shop_pool(owner_character_id="", card_type=None, quantity=None, uno
             if card_owner != "":
                 continue
         else:
-            if card_owner != owner_character_id:
+            if ats and card_owner not in selected_owners(run_state):
+                continue
+            if not ats and card_owner != owner_character_id:
                 continue
 
         if card_type is not None and current_card_type != card_type:

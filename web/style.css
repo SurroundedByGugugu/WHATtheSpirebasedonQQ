@@ -131,3 +131,19 @@ button:disabled{cursor:not-allowed}.node-view{max-height:280px}.character-5{--ac
 .private-content-options label{display:block;margin-bottom:.5rem;font-weight:700}
 .private-content-options select{max-width:100%;padding:.6rem;font:inherit;color:var(--text);background:#191c22;border:1px solid #424754;border-radius:6px}
 .private-content-options select:focus-visible{outline:3px solid var(--gold)}
+
+/* ATS: fixed four-row, five-column light tile board. */
+.ats-setup { margin-bottom: 1rem; }
+.ats-setup-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.ats-setup-controls input { width: 5rem; }
+.ats-setup [aria-pressed="true"] { outline: 2px solid #7ac9cb; }
+.ats-status { margin-top: .8rem; }
+.ats-grid { display: grid; grid-template-columns: repeat(5, 2.6rem); gap: .35rem; width: max-content; }
+.ats-tile { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: .45rem; border: 1px solid #ffffff60; color: #101820; font-weight: 700; }
+.ats-tile-red { background: #f29591; }
+.ats-tile-blue { background: #8ec9ef; }
+.ats-tile-green { background: #9dd4a4; }
+.ats-tile-yellow { background: #f1d87b; }
+.ats-tile-rainbow { background: conic-gradient(#f29591, #f1d87b, #9dd4a4, #8ec9ef, #f29591); }
+
+.ats-characters .character { --accent: #7ac9cb; --surface: #153b40; }

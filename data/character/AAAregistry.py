@@ -12,8 +12,10 @@ from data.character.defect_character import DefectCharacter
 
 from data.character.watcher_character import WatcherCharacter
 from data.character.lizhou_character import LizhouCharacter
+from data.ats.navigator import NavigatorCharacter
 
 CHARACTER_REGISTRY = {
+    "character.ats.navigator": NavigatorCharacter,
     "character.lizhou": LizhouCharacter,
     "character.watcher": WatcherCharacter,
     "character.defect": DefectCharacter,

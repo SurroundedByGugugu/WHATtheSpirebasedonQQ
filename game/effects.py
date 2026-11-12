@@ -18,7 +18,8 @@ from game.block import gain_block_without_modifiers, gain_block
 from game.pending_choice import PendingChoice, set_pending_choice
 
 
-EFFECT_HANDLERS = {}
+from game.ats.effects import ATS_EFFECT_HANDLERS, color_amount as ats_color_amount
+EFFECT_HANDLERS = dict(ATS_EFFECT_HANDLERS)
 
 
 def register_effect(op):
@@ -238,6 +239,8 @@ def resolve_amount(
         card_vars = getattr(card, "effect_vars", {})
 
     value = int(amount_spec.get('base', 0))
+    # 可与基础值、力量、攻击/格挡修正叠加；彩色格同时计入每种普通颜色。
+    value += ats_color_amount(game_state, amount_spec, card_vars)
 
     base_var = amount_spec.get("base_var")
     if base_var:

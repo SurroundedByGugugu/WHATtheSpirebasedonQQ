@@ -130,6 +130,9 @@ class RunState:
     reward_stats: dict = field(default_factory=dict)
     # 已获得成就占位。
     achievements: list = field(default_factory=list)
+    content_mode: str = None  # None 兼容旧存档；新 Run 固定模块
+    ats_aurorian_ids: tuple = ()
+    ats_aurorian_count: int = 10
     
     def init_reward_stats_if_needed(self):
         if self.reward_stats:
