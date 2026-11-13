@@ -8,8 +8,8 @@
     }
     return copy;
   }
-  function makeRound(questions, limit = questions.length) {
-    return shuffle(questions).slice(0, limit).map(question => ({
+  function makeRound(questions, limit = questions.length, ordered = false) {
+    return (ordered ? [...questions] : shuffle(questions)).slice(0, limit).map(question => ({
       question, order: shuffle([0, 1, 2, 3]), selected: null,
     }));
   }
@@ -27,7 +27,33 @@
     const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     return bank.filter(q => words.every(word => [q.stem, ...q.options, ...(q.categories || []), ...(q.tags || [])].join('\n').toLocaleLowerCase().includes(word)));
   }
-  const api = {shuffle, makeRound, answer, stats, search};
+  function createHistory(storage, onError = () => {}) {
+    const key = 'private-quiz-mistakes-v1';
+    let counts = Object.create(null);
+    let available = true;
+    function refresh() {
+      if (!available) return;
+      try {
+        const raw = JSON.parse(storage.getItem(key) || '{}');
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid history');
+        counts = Object.fromEntries(Object.entries(raw).filter(([, n]) => Number.isSafeInteger(n) && n > 0));
+      } catch (error) { available = false; onError(error); }
+    }
+    refresh();
+    const count = q => counts[q.storageKey] || 0;
+    function record(q) {
+      refresh();
+      counts[q.storageKey] = Math.min(Number.MAX_SAFE_INTEGER, count(q) + 1);
+      if (available) {
+        try { storage.setItem(key, JSON.stringify(counts)); } catch (error) { available = false; onError(error); }
+      }
+    }
+    function sorted(questions, ascending = false) {
+      return [...questions].sort((a, b) => (ascending ? 1 : -1) * (count(a) - count(b)) || a.id - b.id);
+    }
+    return {count, record, sorted, refresh, key};
+  }
+  const api = {shuffle, makeRound, answer, stats, search, createHistory};
   if (typeof module !== 'undefined') module.exports = api;
   else root.QuizCore = api;
 })(globalThis);

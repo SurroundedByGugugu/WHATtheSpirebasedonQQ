@@ -6,7 +6,13 @@
     $('bank-status').textContent = '题库加载失败，请刷新页面重试。';
     return;
   }
-  const {makeRound, answer, stats, search} = window.QuizCore;
+  const {makeRound, answer, stats, search, createHistory} = window.QuizCore;
+  // Access can itself throw when storage is blocked by browser privacy settings.
+  let storage;
+  try { storage = window.localStorage; } catch (_) { storage = null; }
+  const history = createHistory(storage, () => {
+    $('history-status').textContent = '浏览器存储不可用或记录损坏，当前答错次数仅暂存在本页，刷新后可能丢失。';
+  });
   let round = [], position = 0, title = '';
   $('bank-status').textContent = `当前题库 ${bank.length} 题 · 单选 · 无解析`;
   const available = new Set(bank.flatMap(q => q.categories));
@@ -18,8 +24,8 @@
     $('category').append(option);
   }
   for (const id of ['random', 'category', 'by-category', 'search']) $(id).disabled = false;
-  function start(questions, name, limit, initialId) {
-    round = makeRound(questions, limit);
+  function start(questions, name, limit, initialId, ordered = false) {
+    round = makeRound(questions, limit, ordered);
     if (!round.length) return;
     position = initialId == null ? 0 : Math.max(0, round.findIndex(item => item.question.id === initialId));
     title = name;
@@ -39,6 +45,7 @@
     $('position').textContent = `${position + 1} / ${round.length}`;
     $('question').textContent = q.stem;
     $('tags').textContent = `原题号 ${q.id} · ${[...q.categories, ...(q.tags || [])].join(' / ')}`;
+    $('wrong-count').textContent = `累计答错 ${history.count(q)} 次`;
     $('options').replaceChildren();
     item.order.forEach((originalIndex, displayIndex) => {
       const button = document.createElement('button');
@@ -46,7 +53,11 @@
       button.className = 'option' + (answered && correct ? ' correct' : '') + (chosen && !correct ? ' wrong' : '');
       button.textContent = `${'ABCD'[displayIndex]}. ${q.options[originalIndex]}${answered && correct ? ' ✓ 正确答案' : chosen ? ' × 你的选择' : ''}`;
       button.disabled = answered;
-      button.onclick = () => { answer(item, originalIndex); render(); };
+      button.onclick = () => {
+        if (answer(item, originalIndex) && originalIndex !== q.answer) history.record(q);
+        renderMistakes();
+        render();
+      };
       $('options').append(button);
     });
     $('feedback').textContent = !answered ? '请选择一个答案。' : item.selected === q.answer ? '✓ 回答正确' : `× 回答错误，正确答案是 ${'ABCD'[item.order.indexOf(q.answer)]}。`;
@@ -74,6 +85,29 @@
   $('previous').onclick = () => { if (position > 0) { position--; render(true); } };
   $('next').onclick = () => { if (position < round.length - 1) { position++; render(true); } };
   $('finish').onclick = showSummary;
+  function mistakeQuestions() {
+    return history.sorted(bank.filter(q => history.count(q) > 0), $('mistake-sort').value === 'asc');
+  }
+  function renderMistakes() {
+    const questions = mistakeQuestions();
+    $('mistake-count').textContent = questions.length ? `共 ${questions.length} 道错题；点击题目按当前排序开始练习。` : '暂时没有错题记录。';
+    $('practice-mistakes').disabled = !questions.length;
+    $('mistakes').replaceChildren();
+    for (const q of questions) {
+      const button = document.createElement('button');
+      button.textContent = `答错 ${history.count(q)} 次 · 原题 ${q.id} · ${q.stem}`;
+      button.onclick = () => start(mistakeQuestions(), '错题练习', undefined, q.id, true);
+      $('mistakes').append(button);
+    }
+  }
+  $('mistake-sort').onchange = renderMistakes;
+  $('practice-mistakes').onclick = () => start(mistakeQuestions(), '错题练习', undefined, undefined, true);
+  window.addEventListener('storage', event => {
+    if (event.key === history.key || event.key === null) {
+      history.refresh(); renderMistakes(); if (round.length) render();
+    }
+  });
+  renderMistakes();
   $('search').oninput = () => {
     const query = $('search').value.trim();
     $('search-results').hidden = !query;

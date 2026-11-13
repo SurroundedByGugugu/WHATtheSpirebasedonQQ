@@ -104,7 +104,7 @@ button:disabled{cursor:not-allowed}.node-view{max-height:280px}.character-5{--ac
 #open-compendium{margin-bottom:1rem;color:var(--gold)}
 .compendium-dialog{width:min(1180px,calc(100% - 2rem));max-height:90dvh;padding:1.5rem;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;overflow:auto}
 .compendium-dialog::backdrop{background:#000a}
-.catalog-filters{display:grid;grid-template-columns:120px minmax(180px,1fr) 180px 140px;gap:1rem;margin-bottom:1rem}
+.catalog-filters{display:grid;grid-template-columns:120px minmax(180px,1fr) 180px 140px 140px;gap:1rem;margin-bottom:1rem}
 .catalog-filters label{display:flex;flex-direction:column;gap:.35rem;font-size:.875rem;color:var(--muted);min-width:0}
 .catalog-filters input,.catalog-filters select{width:100%;min-width:0;font:inherit;background:#191c22;color:var(--text);border:1px solid #424754;border-radius:6px;padding:.6rem}
 .catalog-filters select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}

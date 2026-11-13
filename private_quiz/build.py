@@ -49,6 +49,8 @@ def load_bank():
             if any(word in question['stem'] for word in rule['keywords'])
         ] or ['其他时政']
         stem = question['stem']
+        identity = [stem, sorted(question['options']), question['options'][question['answer']]]
+        question['storageKey'] = str(question['id']) + ':' + hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()[:24]
         if re.search(r'几项|几条', stem):
             kind = '判断计数题'
         elif re.search(r'错误|不属于|不包括|不符合|不在该|均不|不包含', stem):

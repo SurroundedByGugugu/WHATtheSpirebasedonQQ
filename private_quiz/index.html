@@ -17,15 +17,21 @@
     <section class="panel" aria-labelledby="setup-title">
       <h2 id="setup-title">开始一轮练习</h2>
       <div class="setup"><button id="random" class="primary" disabled>随机 50 题</button><label>按分类<select id="category" disabled></select></label><button id="by-category" disabled>练习此分类</button></div>
-      <p class="muted">每轮选项随机排列。点击即判分；刷新、重新开始或离开后清空作答。</p>
+      <p class="muted">每轮选项随机排列。本轮作答刷新后清空；累计答错次数保存在当前浏览器，不跨设备同步。</p>
       <label class="search-label" for="search">搜索题目</label><input id="search" type="search" placeholder="搜索题干、选项、分类或标签，如：建交、核电、选非题" disabled>
-      <p class="muted">多个关键词用空格分隔，同时匹配。每题按主要考点分类，并附题型与专题标签。</p>
+      <p class="muted">多个关键词用空格分隔，同时匹配。一题可有多个分类，优先按选项所问内容归类，如“问地点”“问外交关系”。</p>
       <div id="search-results" hidden><p id="search-count" role="status"></p><div id="results" class="results"></div></div>
+    </section>
+    <section class="panel mistakes-panel" aria-labelledby="mistakes-title">
+      <h2 id="mistakes-title">错题记录</h2>
+      <p id="history-status" class="muted" role="status">每题每轮首次答错累计一次，答对不会扣减。清除浏览器站点数据会清空记录。</p>
+      <div class="setup"><label>排序<select id="mistake-sort"><option value="desc">答错次数：多到少</option><option value="asc">答错次数：少到多</option></select></label><button id="practice-mistakes" disabled>按此顺序练习错题</button></div>
+      <p id="mistake-count" role="status"></p><div id="mistakes" class="results"></div>
     </section>
     <section id="practice" class="practice" hidden>
       <article class="panel question-panel">
         <div class="question-meta"><span id="round-title"></span><span id="position"></span></div>
-        <h2 id="question" tabindex="-1"></h2><p id="tags" class="muted"></p>
+        <h2 id="question" tabindex="-1"></h2><p id="tags" class="muted"></p><p id="wrong-count" class="muted"></p>
         <div id="options" class="options" role="group" aria-label="单选答案"></div>
         <p id="feedback" role="status" aria-live="polite"></p>
         <div class="navigation"><button id="previous">← 上一题</button><button id="next">下一题 →</button><button id="finish">查看本轮统计</button></div>

@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 from build import parse_questions
+from question_targets import targets
 
 HERE = Path(__file__).resolve().parent
 GROUPS = {
@@ -51,16 +52,19 @@ def main():
             else:
                 missing.append(q)
                 continue
-        overrides[str(q['id'])] = [category]
+        if q['id'] == 372:
+            category = '外交关系与国际合作'
+        overrides[str(q['id'])] = list(dict.fromkeys([*targets(q, category), category]))
         fingerprints[str(q['id'])] = hashlib.sha256(q['stem'].encode()).hexdigest()
     if missing:
         for q in missing:
             print(q['id'], q['stem'])
         raise SystemExit(f'{len(missing)} questions need review')
-    config = {'reviewed_on': '2026-11-12', 'category_order': list(GROUPS),
+    target_order = ['问地点', '问外交关系', '问时间', '问周年与届次', '问数量与比例', '问人物', '问名称与型号', '问主题与口号']
+    config = {'reviewed_on': '2026-11-12', 'category_order': target_order + list(GROUPS),
               'rules': [], 'overrides': overrides, 'stem_sha256': fingerprints}
     (HERE / 'categories.json').write_text(json.dumps(config, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(f'Classified {len(bank)} questions into {len(set(assignments.values())) + 1} categories')
+    print(f'Classified {len(bank)} questions into {len(set(c for values in overrides.values() for c in values))} categories')
 
 
 if __name__ == '__main__':

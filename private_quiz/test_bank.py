@@ -34,13 +34,16 @@ class BankTests(unittest.TestCase):
 
     def test_reviewed_categories_follow_question_target(self):
         bank = {q['id']: q for q in builder.load_bank()}
-        self.assertEqual(bank[61]['categories'], ['会议活动举办地'])
+        self.assertIn('问地点', bank[61]['categories'])
         self.assertEqual(bank[197]['categories'], ['能源电力与油气工程'])
-        self.assertEqual(bank[299]['categories'], ['建交与伙伴关系周年'])
-        self.assertEqual(bank[105]['categories'], ['航天发射：火箭、卫星与地点'])
+        self.assertIn('建交与伙伴关系周年', bank[299]['categories'])
+        self.assertIn('问地点', bank[105]['categories'])
+        self.assertIn('问地点', bank[338]['categories'])
+        self.assertIn('外交关系与国际合作', bank[338]['categories'])
+        self.assertEqual(bank[372]['categories'], ['问外交关系', '外交关系与国际合作'])
         self.assertIn('选非题', bank[1]['tags'])
         self.assertIn('判断计数题', bank[38]['tags'])
-        self.assertTrue(all(q['tags'] and len(q['categories']) == 1 for q in bank.values()))
+        self.assertTrue(all(q['tags'] and q['categories'] and q['storageKey'] for q in bank.values()))
 
 
 if __name__ == '__main__':

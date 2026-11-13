@@ -23,6 +23,7 @@ function updateCatalogFilters(reset = false) {
     $("catalog-search").value = "";
     $("catalog-owner").value = "*";
     $("catalog-rarity").value = "*";
+    $("catalog-type").value = "*";
   }
   const entries = catalog[$("catalog-kind").value];
   const names = new Map(state.characters.map((character) => [character.character_id, character.name]));
@@ -30,6 +31,11 @@ function updateCatalogFilters(reset = false) {
     [owner, owner ? names.get(owner) || owner : "通用 / 无所属"]), "全部角色");
   catalogOptions("catalog-rarity", [...new Set(entries.map((item) => item.rarity))].map((rarity) =>
     [rarity, rarityNames[rarity] || rarity]), "全部稀有度");
+  const isCards = $("catalog-kind").value === "cards";
+  $("catalog-type-filter").hidden = !isCards;
+  const types = new Set(isCards ? entries.map((item) => item.cardType).filter(Boolean) : []);
+  catalogOptions("catalog-type", [...new Set([...Object.keys(cardTypeNames), ...types])]
+    .filter((type) => types.has(type)).map((type) => [type, cardTypeNames[type] || type]), "全部类型");
   catalogPage = 0;
   renderCatalog();
 }
@@ -53,8 +59,10 @@ function renderCatalog() {
   const kind = $("catalog-kind").value;
   const query = $("catalog-search").value.trim().toLocaleLowerCase();
   const owner = $("catalog-owner").value, rarity = $("catalog-rarity").value;
+  const cardType = $("catalog-type").value;
   const entries = catalog[kind].filter((entry) =>
     (owner === "*" || entry.owner === owner) && (rarity === "*" || entry.rarity === rarity) &&
+    (kind !== "cards" || cardType === "*" || entry.cardType === cardType) &&
     [entry.name, entry.id, entry.description, entry.story, rarityNames[entry.rarity],
       ...(entry.keywords || []), ...(entry.tags || [])].join(" ").toLocaleLowerCase().includes(query));
   const pages = Math.max(1, Math.ceil(entries.length / catalogPageSize));
@@ -595,7 +603,7 @@ $("open-compendium").onclick = () => $("compendium-dialog").showModal();
 $("close-compendium").onclick = () => $("compendium-dialog").close();
 $("catalog-kind").onchange = () => updateCatalogFilters(true);
 $("catalog-reset").onclick = () => updateCatalogFilters(true);
-for (const id of ["catalog-search", "catalog-owner", "catalog-rarity"]) {
+for (const id of ["catalog-search", "catalog-owner", "catalog-rarity", "catalog-type"]) {
   $(id).addEventListener(id === "catalog-search" ? "input" : "change", () => { catalogPage = 0; renderCatalog(); });
 }
 $("catalog-prev").onclick = () => { catalogPage--; renderCatalog(); };
