@@ -248,6 +248,7 @@ CARD_REWARD_POOL = [
     "card.abyss_mist",
     "card.tailwind",
     "card.lightless_prayer",
+    "card.unanswered_prayer",
     "card.abyss_mire",
     "card.divine_bird",
     "card.crystal_dust_explosion",
@@ -363,6 +364,7 @@ POTION_REWARD_POOL = COMMON_POTION_POOL + UNCOMMON_POTION_POOL + RARE_POTION_POO
 
 
 COMMON_RELIC_POOL = [
+    "relic.navigation_map",
     "relic.star_fireworks",
     "relic.damaru",
 

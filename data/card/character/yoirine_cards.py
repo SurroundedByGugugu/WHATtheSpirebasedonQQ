@@ -1751,6 +1751,50 @@ def create_shadow_crystallization():
         },
     )
 
+def create_dissipating_condensation():
+    return CardTemplate(
+        card_id="card.dissipating_condensation",
+        name="逸散凝结",
+        card_type="skill",
+        cost=0,
+        target="none",
+        description="保留。消耗。解除当前 Zone 效果。将消耗堆中的所有领域放回抽牌堆。",
+        quantity="event",
+        owner_character_id="character.yoirine",
+        keywords=[KEYWORD_RETAIN, KEYWORD_EXHAUST],
+        effects=[{"op": "dissipating_condensation"}],
+    )
+
+
+def create_unanswered_prayer():
+    return CardTemplate(
+        card_id="card.unanswered_prayer",
+        name="无应的祷告",
+        card_type="power",
+        cost=1,
+        target="self",
+        description="在你的回合开始时，将 1 张无光祷言加入手牌。",
+        quantity="uncommon",
+        attack_element="shade",
+        skip_auto_zone_hp_loss=True,
+        owner_character_id="character.yoirine",
+        card_vars={"count": 1},
+        effects=[{
+            "op": "gain_status",
+            "target": "self",
+            "status": "unanswered_prayer",
+            "ignore_zone_amount_modifier": True,
+            "amount": {"var": "count"},
+        }],
+        upgraded=False,
+        upgrade_patch={
+            "name": "无应的祷告+",
+            "description": "固有。在你的回合开始时，将 1 张无光祷言加入手牌。",
+            "add_keywords": [KEYWORD_INNATE],
+        },
+    )
+
+
 #rare
 def create_surprise_assault():
     return CardTemplate(

@@ -47,6 +47,7 @@
         <div class="ats-setup-controls"><label for="ats-count">本局光灵数量</label><input id="ats-count" type="number" min="1" step="1" value="10"><button id="ats-count-apply" type="button" data-ui-action="true">设置数量</button><button id="ats-random" data-command="/card ats random">随机选择</button><button id="ats-clear" data-command="/card ats clear">清空选择</button></div>
         <p id="ats-selection-summary" aria-live="polite"></p><div id="ats-aurorians" class="choices"></div><p id="ats-setup-reason" class="hint"></p>
       </section>
+      <label>地图模式 <select id="map-mode"><option value="grid">五线地图</option><option value="stacks">蠕行的恐惧</option><option value="paths">随机多线路</option></select></label>
       <div id="characters" class="character-sections"></div>
       <p class="local-note">游戏在当前标签页内运行。刷新或关闭页面会结束本局。首次载入需要网络。</p>
     </section>
@@ -56,7 +57,7 @@
       <div id="confirmation" class="confirmation" hidden><span>请查看冒险记录中的提示，确认是否继续。</span><button data-command="/card yes" class="primary">确认</button><button data-command="/card no">取消</button></div>
       <div class="workspace">
         <div class="play-area">
-          <section class="panel arena"><div class="panel-heading"><h2 id="arena-title">当前节点</h2><span id="turn-label"></span></div><div id="enemies" class="enemies"></div><div id="node-view" class="node-view"></div><h3 id="action-title" class="action-title"></h3><div id="choices" class="choices"></div></section>
+          <section class="panel arena"><div class="panel-heading"><h2 id="arena-title">当前节点</h2><span id="turn-label"></span></div><div id="enemies" class="enemies"></div><div id="node-view" class="node-view"></div><h3 id="action-title" class="action-title"></h3><div id="choices" class="choices"></div><section id="route-panel" hidden aria-labelledby="route-title"><header class="panel-heading"><h3 id="route-title"></h3><button type="button" id="route-close">收起</button></header><p id="route-hint"></p><div id="route-scroll" tabindex="0" aria-label="本幕地图，由下向上攀登"><div id="route-board"></div></div></section></section>
           <section id="player-panel" class="panel player-panel" aria-labelledby="player-panel-title" hidden>
             <div class="player-panel-heading"><h2 id="player-panel-title">角色状态</h2><div id="player-vitals" class="player-vitals" aria-label="生命、能量与格挡"></div><span id="stance-badge" class="stance-badge" hidden></span><button id="zone-badge" class="zone-badge" type="button" hidden></button></div>
             <p id="player-status" class="status-text" aria-live="polite"></p>
@@ -66,7 +67,7 @@
           <section id="selection-panel" class="panel selection-panel" aria-label="待处理选择" hidden><h2 id="selection-title" tabindex="-1"></h2><p id="selection-hint" class="hint"></p><div id="selection-options" class="choices"></div><div id="selection-submit" class="selection-submit"></div></section>
           <section id="hand-panel" class="panel"><div class="panel-heading"><h2>你的手牌 <span id="hand-count"></span></h2><button data-command="/card end" class="primary">结束回合</button></div><p class="hint">先点选敌人，再点击手牌出牌。需要选牌时，请在上方选择面板中操作。</p><div id="hand" class="hand"></div><div id="piles" class="piles"></div></section>
         </div>
-        <aside class="panel sidebar"><span class="eyebrow">THIS RUN</span><h2>行囊与旅途</h2><div class="quick-actions"><button data-command="/card route">查看地图</button><button data-command="/card deck">完整牌库</button><button data-command="/card status">状态详情</button><button data-command="/card state">场地 / Zone</button><button data-command="/card reward">当前奖励</button><button data-command="/card view">当前状态</button><button data-command="/card sl">回退节点</button><button data-command="/card exit">结束本局</button></div><h3>遗物</h3><div id="relics" class="inventory"></div><h3>药水</h3><div id="potions" class="inventory"></div><p id="boss" class="boss"></p><p class="local-note">本局仅保留在当前标签页。</p></aside>
+        <aside class="panel sidebar"><span class="eyebrow">THIS RUN</span><h2>行囊与旅途</h2><div class="quick-actions"><button id="route-open" type="button">查看地图</button><button data-command="/card deck">完整牌库</button><button data-command="/card status">状态详情</button><button data-command="/card state">场地 / Zone</button><button data-command="/card reward">当前奖励</button><button data-command="/card view">当前状态</button><button data-command="/card sl">回退节点</button><button data-command="/card exit">结束本局</button></div><h3>遗物</h3><div id="relics" class="inventory"></div><h3>药水</h3><div id="potions" class="inventory"></div><p id="boss" class="boss"></p><p class="local-note">本局仅保留在当前标签页。</p></aside>
       </div>
     </section>
     <section id="console" class="panel console" hidden>

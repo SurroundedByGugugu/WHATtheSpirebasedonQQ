@@ -167,7 +167,7 @@ class OrreryRelic(RelicTemplate):
             self,
             relic_id="relic.orrery",
             name="星系仪",
-            description="拾起时，从五组三选一的卡牌中选择 5 张牌加入你的牌组。",
+            description="拾起时，获得五组卡牌奖励。",
             story="“一旦你理解了宇宙……”——佐罗斯",
             quantity="shop",
             owner_character_id="",
@@ -176,7 +176,7 @@ class OrreryRelic(RelicTemplate):
 
     def on_obtained(self, run_state):
         from game.relic_logic.run_relic_utils import start_pending_orrery_selection, format_pending_orrery
-        logs = ["【{}】触发：从五组三选一的卡牌中选择 5 张牌加入牌组。".format(self.name)]
+        logs = ["【{}】触发：获得五组卡牌奖励。".format(self.name)]
         start_pending_orrery_selection(run_state)
         logs.append(format_pending_orrery(run_state))
         return logs

@@ -37,6 +37,21 @@ def get_status_value(entity, key):
         return 0
     return int(value)
 
+def apply_abyss_gaze_outgoing_reduction(source, target, amount, damage_kind="attack"):
+    """深渊凝视超过当前生命时，造成的伤害额外减半（向下取整）。"""
+    if source is None or source is target:
+        return amount
+    if damage_kind in {
+        "hp_loss", "lose_hp", "self_hp_loss", "life_loss", "card_hp_loss",
+        "power_hp_loss_from_card", "relic_hp_loss", "curse", "burn", "poison", "status_card",
+    }:
+        return amount
+    stacks = get_status_value(source, "abyss_gaze")
+    if stacks > 0 and stacks > getattr(source, "hp", 0):
+        return max(0, int(amount) // 2)
+    return amount
+
+
 def apply_block_modifiers(
         value,
         game_state,
@@ -212,11 +227,12 @@ def apply_attack_damage_modifiers(
     )
     value = int(value * status_multiplier)
     # 深渊凝视：每层使受到的阴属性攻击伤害 +1%。
-    # attack_element 是卡牌/行动自身属性；zone_element 是实际吃到的 Zone 属性。
-    # 两者任一为 shade，就视为阴属性攻击。
+    # 深渊形态仅借用 Zone 特效，不赋予攻击阴属性。
+    # zone_base_element 已排除该跨属性借用，仍保留共鸣等显式属性叠加。
+    attribute_zone_element = zone_element if zone_base_element is None else zone_base_element
     is_shade_attack = (
         str(attack_element or "").strip().lower() == "shade"
-        or str(zone_element or "").strip().lower() == "shade"
+        or str(attribute_zone_element or "").strip().lower() == "shade"
     )
 
     if is_shade_attack:

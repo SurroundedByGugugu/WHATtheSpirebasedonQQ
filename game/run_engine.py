@@ -19,7 +19,8 @@ from data.route.encounters import (
     resolve_encounter_enemy_ids,
 )
 
-from game.achievement import check_run_end_achievements, format_unlocked_achievements
+from game.achievement import check_run_end_achievements, format_run_summary
+from game.map_modes import MODE_NAMES, MOVE_LIMIT, make_act, uses_stacks, take_stack, stack_route_text
 from game.battle_context import BattleContext
 from game.constants import EVENT_BATTLE_END, DEBUG_SEED
 from game.display_names import format_potion_display_name, format_relic_display_name
@@ -119,14 +120,20 @@ from game.node.node_treasure import (
     take_treasure_item, skip_unclaimed_treasure,
 )
 
+def format_run_ending(run_state, message):
+    return format_run_summary(run_state, message, check_run_end_achievements(run_state))
+
+
 def start_run(session_id, character_id="character.test", seed=DEBUG_SEED,
-              ats_aurorian_ids=(), ats_aurorian_count=10):
+              ats_aurorian_ids=(), ats_aurorian_count=10, map_mode="grid"):
     from data.content_gate import private_content_session
     with private_content_session(session_id):
-        return _start_run(session_id, character_id, seed, ats_aurorian_ids, ats_aurorian_count)
+        if map_mode not in MODE_NAMES:
+            raise ValueError("未知地图模式。")
+        return _start_run(session_id, character_id, seed, ats_aurorian_ids, ats_aurorian_count, map_mode)
 
 
-def _start_run(session_id, character_id, seed, ats_aurorian_ids, ats_aurorian_count):
+def _start_run(session_id, character_id, seed, ats_aurorian_ids, ats_aurorian_count, map_mode):
     """
     创建一局新的 Run，并自动进入第一个路线节点。
     """
@@ -166,8 +173,12 @@ def _start_run(session_id, character_id, seed, ats_aurorian_ids, ats_aurorian_co
         potions=starting_potions,
         max_potion_slots=max_potion_slots,
         gold=getattr(character, "starting_gold", 0),
-        route_nodes=build_route(generate_act1_grid_route(seed=run_seed))
+        map_mode=map_mode,
     )
+    run_state.route_nodes = make_act(run_state, 1, generate_act1_grid_route, run_seed)
+    for card in run_state.master_deck:
+        if card.card_id == "card.crystal_zone":
+            card.card_vars['starting_crystal_zone'] = 1
     prepare_visible_boss_for_route(run_state, seed=seed, act=1)
     if run_state.route_nodes:
         run_state.current_node_id = run_state.route_nodes[0].node_id
@@ -413,7 +424,7 @@ def check_run_failed_by_hp(run_state, reason="HP 归零"):
 
     character_name = getattr(run_state, "character_name", "玩家")
 
-    return "{} 已倒下，Run 失败。".format(character_name)
+    return format_run_ending(run_state, "{} 已倒下，Run 失败。".format(character_name))
 
 def enter_current_node(run_state, seed=DEBUG_SEED):
     """
@@ -504,6 +515,7 @@ def enter_current_node(run_state, seed=DEBUG_SEED):
             node.name,
             node.node_type
         )
+        result = format_run_ending(run_state, result)
     else:
         result = "进入节点：{}。当前节点类型 {} 暂未实现。".format(
             node.name,
@@ -1238,7 +1250,7 @@ def finish_current_battle_if_needed(run_state):
         run_state.current_battle = None
         run_state.run_over = True
         run_state.victory = False
-        return "战斗失败，Run 结束。"
+        return format_run_ending(run_state, "战斗失败，Run 结束。")
 
     battle_end_logs = []
     context = BattleContext(
@@ -1361,6 +1373,10 @@ def choose_next_node(run_state, choice_index, seed=DEBUG_SEED):
     固定 5 列地图中，choice_index 表示下一层列号。
     旧路线中，choice_index 仍表示可选下一节点列表下标。
     """
+    if getattr(run_state, 'pending_unsealed_abyss', None):
+        from game.unsealed_abyss import format_selection
+        return format_selection(run_state)
+
     if has_pending_bottle_selection(run_state):
         return "当前还有待处理的瓶装遗物。请先使用 /card bottle 选择添加瓶装状态的牌。"
 
@@ -1380,12 +1396,18 @@ def choose_next_node(run_state, choice_index, seed=DEBUG_SEED):
         return "当前节点还有未完成的操作，请先完成当前节点。"
 
     current_node = run_state.get_current_node()
+    if uses_stacks(run_state) and current_node.node_type != "boss":
+        selected = take_stack(run_state, choice_index)
+        if selected is None:
+            return "岔路不可选。\n" + stack_route_text(run_state)
+        run_state.current_node_id = selected
+        return enter_current_node(run_state, seed=seed)
     next_nodes = get_next_nodes(run_state.route_nodes, current_node)
 
     if not next_nodes:
         run_state.run_over = True
         run_state.victory = True
-        return "没有可选下一节点，Run 已完成。"
+        return format_run_ending(run_state, "没有可选下一节点，Run 已完成。")
 
     selected_node = find_next_node_by_column(
         run_state,
@@ -1460,7 +1482,10 @@ def get_run_view(run_state):
     lines.append(format_run_potion_summary(run_state))
     lines.append(format_run_relic_summary(run_state))
 
-    if has_pending_bottle_selection(run_state):
+    if getattr(run_state, 'pending_unsealed_abyss', None):
+        from game.unsealed_abyss import format_selection
+        lines.extend(['', format_selection(run_state)])
+    elif has_pending_bottle_selection(run_state):
         lines.append("")
         lines.append(format_pending_bottle(run_state))
     elif has_pending_astrolabe_selection(run_state):
@@ -1757,7 +1782,7 @@ def advance_to_next_act_after_boss_if_needed(run_state, current_node):
 
     if not has_route_act(run_state, next_act):
         seed = int(getattr(run_state, "run_seed", 0) or 0) + next_act * 100000
-        run_state.route_nodes.extend(build_route(route_generator(seed=seed)))
+        run_state.route_nodes.extend(make_act(run_state, next_act, route_generator, seed))
 
     run_state.current_node_id = "act{}.floor00".format(next_act)
     run_state.boss_encounter_id = ""
@@ -1788,7 +1813,8 @@ def choose_act4_entry(run_state, ascend):
     if run_state.pending_reward is not None:
         return "请先结算全部奖励。"
     from game.lizhou_relic import options as zodiac_options
-    if (has_pending_bottle_selection(run_state) or has_pending_astrolabe_selection(run_state)
+    if (getattr(run_state, 'pending_unsealed_abyss', None)
+            or has_pending_bottle_selection(run_state) or has_pending_astrolabe_selection(run_state)
             or has_pending_empty_cage_selection(run_state) or zodiac_options(run_state)
             or getattr(run_state, "pending_orrery_selection", False)
             or getattr(run_state, "pending_dollys_mirror_selection", False)):
@@ -1815,6 +1841,11 @@ def complete_current_node(run_state):
     next_nodes = get_next_nodes(run_state.route_nodes, current_node)
 
     if not next_nodes:
+        if uses_stacks(run_state) and current_node.node_type != "boss":
+            if run_state.stack_moves == MOVE_LIMIT:
+                run_state.current_node_id = take_stack(run_state, 0)
+                return enter_current_node(run_state)
+            return stack_route_text(run_state)
         if (getattr(current_node, "node_type", "") == "boss"
                 and get_route_act_from_node(current_node) == 3
                 and not getattr(run_state, "act4_decision", "")):
@@ -1827,22 +1858,12 @@ def complete_current_node(run_state):
         if getattr(current_node, "node_type", "") == "boss_empty":
             run_state.run_over = True
             run_state.victory = True
-            return "二层 Boss 还没有实现，当前版本到此为止。"
+            return format_run_ending(run_state, "二层 Boss 还没有实现，当前版本到此为止。")
 
         run_state.run_over = True
         run_state.victory = True
 
-        unlocked = check_run_end_achievements(run_state)
-        achievement_text = format_unlocked_achievements(unlocked)
-
-        if achievement_text:
-            return "\n".join([
-                "当前路线已经完成，Run 胜利。",
-                "",
-                achievement_text
-            ])
-
-        return "当前路线已经完成，Run 胜利。"
+        return format_run_ending(run_state, "当前路线已经完成，Run 胜利。")
 
     return "\n".join([
         format_route_text(run_state),

@@ -24,6 +24,8 @@ def _alive_enemy_parts(game_state, card, amount_spec, effect_context, attack_typ
         )
         from game.ats import scale_damage
         value = scale_damage(game_state, game_state.player, enemy, value)
+        from game.modifiers import apply_abyss_gaze_outgoing_reduction
+        value = apply_abyss_gaze_outgoing_reduction(game_state.player, enemy, value)
         parts.append("[{}]{}".format(index, value))
 
     return parts

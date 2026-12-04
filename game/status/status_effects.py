@@ -97,6 +97,7 @@ STATUS_EVENT_PRIORITY = {
     "well_laid_plans": 10,
     "noxious_fumes": 10,
     "infinite_blades": 10,
+    "unanswered_prayer": 10,
     "accuracy": 12,
     "petal_confusion": 14,
     "petal_dance": 15,
@@ -3197,6 +3198,13 @@ def handle_accuracy(event_name, context, owner, value):
     return logs
 
 
+def handle_unanswered_prayer(event_name, context, owner, value):
+    if event_name != EVENT_TURN_START or owner is not context.game_state.player:
+        return []
+    return _add_card_to_hand_or_discard_for_status(
+        context.game_state, owner, "card.lightless_prayer", "无应的祷告", int(value))
+
+
 def handle_infinite_blades(event_name, context, owner, value):
     if event_name != EVENT_TURN_START or owner is not context.game_state.player:
         return []
@@ -3503,6 +3511,7 @@ STATUS_EVENT_HANDLERS = {
     "well_laid_plans": handle_well_laid_plans,
     "noxious_fumes": handle_noxious_fumes,
     "infinite_blades": handle_infinite_blades,
+    "unanswered_prayer": handle_unanswered_prayer,
     "accuracy": handle_accuracy,
     "abyss_hunt": handle_abyss_hunt,
     "shadow_crystallization": handle_shadow_crystallization,

@@ -46,6 +46,7 @@ COMMAND_ALIASES = {
     "replace_potion": ["replacepotion", "换药水", "替换药水"],
     "bowl": ["singing_bowl", "颂钵", "唱歌碗"],
     "bottle": ["bottled", "瓶装", "选择瓶装"],
+    "abyss_domain": ["深渊领域"],
     "astrolabe": ["星盘"],
     "cage": ["empty_cage", "鸟笼", "空鸟笼"],
     "orrery": ["星系仪"],

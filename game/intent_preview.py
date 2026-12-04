@@ -68,7 +68,9 @@ def preview_enemy_attack_damage(game_state, enemy, base_damage, target_key="play
         attack_element=attack_element
     )
     from game.ats import scale_damage
-    return scale_damage(game_state, enemy, target, value)
+    from game.modifiers import apply_abyss_gaze_outgoing_reduction
+    value = scale_damage(game_state, enemy, target, value)
+    return apply_abyss_gaze_outgoing_reduction(enemy, target, value)
 
 
 def preview_enemy_block(game_state, enemy, base_block):

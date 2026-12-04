@@ -43,6 +43,12 @@ def _gain_status_log(target, status_key, amount):
     return "{} 获得 {} 点{}。当前{}：{}。".format(target.name, amount, status_name, status_name, current)
 
 
+class NavigationMapRelic(RelicTemplate):
+    def __init__(self):
+        super().__init__("relic.navigation_map", "〇德地图", "能见度 +1，导航 +1。",
+                         "地图上又出现了一条岔路。", "common")
+
+
 class JuzuBraceletRelic(RelicTemplate):
     def __init__(self):
         RelicTemplate.__init__(

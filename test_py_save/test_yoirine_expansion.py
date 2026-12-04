@@ -54,9 +54,37 @@ def test_definitions_registration_and_default_resolution(key, upgraded):
 
 
 def test_reward_pool_ownership():
-    ids = {'card.' + key for key in KEYS}
+    ids = {'card.' + key for key in KEYS + ['unanswered_prayer']}
     assert ids <= set(get_card_reward_pool(SimpleNamespace(character_id='character.yoirine', relics=[])))
     assert not ids.intersection(get_card_reward_pool(SimpleNamespace(character_id='character.defect', relics=[])))
+
+
+@pytest.mark.parametrize('upgraded', [False, True])
+@pytest.mark.parametrize('extreme', [False, True])
+def test_unanswered_prayer_generates_each_turn_and_stacks(upgraded, extreme):
+    from game.constants import KEYWORD_INNATE
+
+    state = make_battle()
+    if extreme:
+        state.active_zone = ElementZone('shade', is_extreme=True, duration=3)
+    card, _ = play(state, 'unanswered_prayer', upgraded)
+    assert card.cost == 1
+    assert card.card_type == 'power'
+    assert card.quantity == 'uncommon'
+    assert card.attack_element == 'shade'
+    assert (KEYWORD_INNATE in card.keywords) is upgraded
+    assert state.player.statuses.get('unanswered_prayer') == 1
+    assert state.player.hp == 100
+    assert not state.player.hand
+    for count in (1, 2):
+        end_turn(state)
+        prayers = [item for item in state.player.hand if item.card_id == 'card.lightless_prayer']
+        assert len(prayers) == count
+        assert all(not item.upgraded and item.created_in_battle and item.temporary for item in prayers)
+        state.player.hand.clear()
+        if count == 1:
+            play(state, 'unanswered_prayer', upgraded)
+            assert state.player.statuses.get('unanswered_prayer') == 2
 
 
 @pytest.mark.parametrize('key,base,up,condition,enhanced,enhanced_up', [

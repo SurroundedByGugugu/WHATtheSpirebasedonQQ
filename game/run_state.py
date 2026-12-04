@@ -84,6 +84,7 @@ class RunState:
     #   "required_card_type_name": "技能牌",
     # }
     pending_bottle_selections: List[Any] = field(default_factory=list)
+    pending_unsealed_abyss: Any = None
     # 已经遇到过的事件 id，用于事件随机优先选择未遇到事件。
     seen_event_ids: List[str] = field(default_factory=list)
 
@@ -134,6 +135,11 @@ class RunState:
     ats_aurorian_ids: tuple = ()
     ats_aurorian_count: int = 10
     
+    map_mode: str = "grid"
+    route_stacks: list = field(default_factory=list)
+    stack_moves: int = 0
+    stack_chest_taken: bool = False
+
     def init_reward_stats_if_needed(self):
         if self.reward_stats:
             return

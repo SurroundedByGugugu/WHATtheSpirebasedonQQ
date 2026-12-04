@@ -338,6 +338,9 @@ def format_legacy_route_text(run_state):
     return "\n".join(lines)
 
 def format_route_text(run_state):
+    from game.map_modes import stack_route_text, uses_stacks
+    if uses_stacks(run_state):
+        return stack_route_text(run_state)
     if is_grid_route(run_state):
         return format_grid_route_text(run_state)
     return format_legacy_route_text(run_state)

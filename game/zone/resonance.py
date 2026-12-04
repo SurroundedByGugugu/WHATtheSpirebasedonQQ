@@ -87,7 +87,7 @@ def trigger_resonance_on_draw(game_state, card):
         "shade": "阴",
     }.get(zone_element, zone_element)
 
-    logs.append("【{}】的共鸣触发：在{} Zone 下自动叠加{}属性打出，并在结算后消耗。".format(
+    logs.append("【{}】的共鸣触发：在{} Zone 下自动叠加{}属性打出。".format(
         card.name,
         zone_name,
         zone_name
@@ -100,7 +100,7 @@ def trigger_resonance_on_draw(game_state, card):
         source_card=card,
         played_card=card,
         reason="resonance",
-        force_exhaust=True,
+        force_exhaust=False,
         effect_context_extra={
             "zone_element_override": zone_element,
             "resonance_auto_play": True,

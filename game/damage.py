@@ -238,7 +238,8 @@ def deal_damage(
     attack_element="",
     zone_element="",
     count_as_player_self_action_hp_loss=False,
-    stance_applied=False
+    stance_applied=False,
+    effect_context=None
 ):
     """
     统一伤害入口。
@@ -259,6 +260,13 @@ def deal_damage(
     logs = []
 
     amount = int(amount)
+    attribute_zone_element = zone_element
+    if damage_kind == "attack" and source is game_state.player and card is not None:
+        from game.zone.zone_utils import get_base_zone_element_for_card
+        attribute_zone_element = get_base_zone_element_for_card(
+            game_state, card, zone_element,
+            effect={"attack_element": attack_element}, effect_context=effect_context,
+        )
     if damage_kind == 'attack' and target is game_state.player and target.is_alive():
         game_state.player_attacked_turn = game_state.turn_count
     if damage_kind == 'attack' and not stance_applied:
@@ -347,6 +355,13 @@ def deal_damage(
     amount = int(before_context.extra.get("amount", amount))
     if amount < 0:
         amount = 0
+
+    from game.modifiers import apply_abyss_gaze_outgoing_reduction
+    reduced = apply_abyss_gaze_outgoing_reduction(source, target, amount, damage_kind)
+    if reduced != amount:
+        logs.append("{} 的深渊凝视层数超过当前生命，造成的伤害减半：{} -> {}。".format(
+            source.name, amount, reduced))
+    amount = reduced
 
     if target is None:
         return ["伤害目标无效。"]
@@ -538,7 +553,7 @@ def deal_damage(
     ):
         is_shade_attack = (
             str(attack_element or "").strip().lower() == "shade"
-            or str(zone_element or "").strip().lower() == "shade"
+            or str(attribute_zone_element or "").strip().lower() == "shade"
         )
         if is_shade_attack:
             old_gaze = int(_get_status_value(target, "abyss_gaze"))

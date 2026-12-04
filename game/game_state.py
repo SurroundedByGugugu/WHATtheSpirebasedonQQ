@@ -80,7 +80,7 @@ class GameState:
     active_fields: List[Any] = field(default_factory=list)
 
     # 本场战斗已经打出过的牌对象，用于“第一次打出”类效果。
-    played_card_keys_this_battle: set = field(default_factory=set)
+    ether_medium_used_cards: list = field(default_factory=list)
 
     # 本场战斗中，玩家因为自身行动造成的实际 HP 损失次数。
     # 用于【渊蚀】这类只关心“自我代价”的效果。

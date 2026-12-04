@@ -166,6 +166,63 @@ def test_cross_zone_preview_and_ether_override():
     assert game.enemies[0].hp == 961
 
 
+@pytest.mark.parametrize('gaze', [0, 20])
+@pytest.mark.parametrize('extreme,damage', [(False, 15), (True, 20)])
+@pytest.mark.parametrize('op', ['deal_damage', 'deal_damage_all_enemies', 'deal_damage_random_enemies'])
+@pytest.mark.parametrize('hits', [1, 2])
+def test_abyssal_form_crystal_in_shade_preserves_gaze_and_heals(gaze, extreme, damage, op, hits):
+    game = make_battle()
+    game.player.hp = 50
+    for status, value in [('abyssal_form', 1), ('abyss_hunt', 1), ('abyss_symbiosis', 3)]:
+        game.player.statuses.set(status, value)
+    game.active_zone = ElementZone('shade', is_extreme=extreme, duration=3)
+    enemy = game.enemies[0]
+    enemy.statuses.set('abyss_gaze', gaze)
+    card = strike('crystal')
+    card.effects[0]['op'] = op
+    card.effects[0]['times'] = hits
+    assert '[0]{}'.format(damage) in format_card_actual_preview(game, card)
+    logs = '\n'.join(apply_card_effects(game, card, 0))
+    assert enemy.hp == 1000 - damage * hits
+    assert enemy.statuses.get('abyss_gaze') == gaze + hits
+    assert game.player.hp == 48 + 3 * (hits if gaze else hits - 1)
+    assert card.attack_element == 'crystal'
+    assert '被阴属性攻击命中' not in logs
+
+
+@pytest.mark.parametrize('extreme,hits', [(False, 2), (True, 3)])
+def test_abyssal_form_shade_in_crystal_keeps_shade_attribute(extreme, hits):
+    game = make_battle()
+    game.player.hp = 50
+    for status, value in [('abyssal_form', 1), ('abyss_hunt', 1), ('abyss_symbiosis', 3)]:
+        game.player.statuses.set(status, value)
+    game.active_zone = ElementZone('crystal', is_extreme=extreme, duration=3)
+    enemy = game.enemies[0]
+    enemy.statuses.set('abyss_gaze', 20)
+    card = strike('shade')
+    apply_card_effects(game, card, 0)
+    assert enemy.hp == 1000 - (12 + 10 * (hits - 1))
+    assert enemy.statuses.get('abyss_gaze') == 1
+    assert game.player.hp == 50 + 3 * hits
+    assert card.attack_element == 'shade'
+
+
+@pytest.mark.parametrize('override', ['ether', 'resonance'])
+def test_explicit_shade_override_still_buffs_damage_and_clears_gaze(override):
+    from data.relic.AAAregistry import create_relic
+    game = make_battle()
+    game.player.statuses.set('abyssal_form', 1)
+    game.active_zone = ElementZone('shade')
+    game.enemies[0].statuses.set('abyss_gaze', 20)
+    context = {'zone_element_override': 'shade'}
+    if override == 'ether':
+        game.player.relics = [create_relic('relic.ether_medium')]
+        context = {'card_first_play_this_battle': True}
+    apply_card_effects(game, strike('crystal'), 0, context)
+    assert game.enemies[0].hp == 1000 - 19  # 10 ×1.2 凝视 ×1.1 基础 ×1.5 阴 Zone。
+    assert game.enemies[0].statuses.get('abyss_gaze') == 0
+
+
 @pytest.mark.parametrize("upgraded,stacks", [(False, 1), (True, 2)])
 def test_abyss_hunt_rework_and_gaze_after_shade_clear(upgraded, stacks):
     game = make_battle()

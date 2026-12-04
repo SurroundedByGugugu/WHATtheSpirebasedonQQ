@@ -51,6 +51,7 @@ from game.relic_logic.run_relic_utils import (
 )
 
 from game.run_engine import (
+    format_run_ending,
     start_run,
     get_run_view,
     choose_next_node,
@@ -150,7 +151,8 @@ class GameService(object):
 
     SAME_GROUP_SINGLE_GAME_MESSAGE = "同一群内暂时无法多开"
 
-    def __init__(self):
+    def __init__(self, web_maps=False):
+        self.web_maps = web_maps
         self.sessions = {}
         self.session_owners = {}
         self.pending_confirmations = {}
@@ -263,6 +265,7 @@ class GameService(object):
             "potions", "potion_list", "药水", "查看药水",
             "deck", "master_deck", "牌库", "查看牌库", "卡组", "查看卡组",
             "bottle", "bottled", "瓶装", "选择瓶装",
+            "abyss_domain", "深渊领域",
             "astrolabe", "星盘",
             "cage", "empty_cage", "鸟笼", "空鸟笼",
             "orrery", "星系仪",
@@ -390,6 +393,10 @@ class GameService(object):
             return self.pvp_service.handle_message(session_id, user_id, parts)
 
         if command == "new":
+            map_mode = parts[3] if len(parts) >= 4 else "grid"
+            allowed = ("grid", "stacks", "paths") if self.web_maps else ("grid", "stacks")
+            if map_mode not in allowed:
+                return "可选地图：" + " / ".join(allowed)
             character_id = self.resolve_character_id(parts)
             if len(parts) < 3 and get_content_mode(session_id) == "ats":
                 character_id = "character.ats.navigator"
@@ -415,6 +422,7 @@ class GameService(object):
                 run_state, reply = start_run(
                     session_id=session_id,
                     character_id=character_id,
+                    map_mode=map_mode,
                     ats_aurorian_ids=setup['ids'],
                     ats_aurorian_count=setup['count'],
                     seed=DEBUG_SEED
@@ -428,7 +436,7 @@ class GameService(object):
                 return self.SAME_GROUP_SINGLE_GAME_MESSAGE
 
             # 当前 owner 主动 new：进入二次确认。
-            return self.request_new_run(session_id, character_id, user_id)
+            return self.request_new_run(session_id, character_id, user_id, map_mode)
 
         run_state = self.get_run(session_id)
 
@@ -537,6 +545,16 @@ class GameService(object):
                 return self.get_run_deck_detail(run_state, card_index)
             return self.get_run_deck(run_state)
         
+        if command in ("abyss_domain", "深渊领域"):
+            from game.unsealed_abyss import choose, format_selection
+            if len(parts) < 3:
+                return format_selection(run_state)
+            return choose(run_state, parts[2])
+
+        if getattr(run_state, 'pending_unsealed_abyss', None):
+            from game.unsealed_abyss import format_selection
+            return format_selection(run_state)
+
         if command in ("bottle", "bottled", "瓶装", "选择瓶装"):
             if len(parts) < 3:
                 return format_pending_bottle(run_state)
@@ -601,6 +619,8 @@ class GameService(object):
             return choose_pending_orrery_card(run_state, choice_index)
 
         if has_pending_orrery_selection(run_state):
+            if command in ("bowl", "singing_bowl", "颂钵", "唱歌碗"):
+                return choose_pending_orrery_card(run_state)
             return "\n".join([
                 "当前需要先处理【星系仪】选择。",
                 "",
@@ -1250,9 +1270,10 @@ class GameService(object):
         if new_run_state.run_over:
             self.clear_run(session_id)
         return reply
-    def request_new_run(self, session_id, character_id, user_id):
+    def request_new_run(self, session_id, character_id, user_id, map_mode="grid"):
         self.pending_confirmations[session_id] = {
             "action": "new_run",
+            "map_mode": map_mode,
             "character_id": character_id,
             "owner_user_id": str(user_id),
         }
@@ -1286,8 +1307,9 @@ class GameService(object):
             # 战斗外：直接结束当前 Run。
             run_state.run_over = True
             run_state.victory = False
+            reply = format_run_ending(run_state, "已结束当前 Run，按失败处理。")
             self.clear_run(session_id)
-            return "已结束当前 Run，按失败处理。\n可以使用 /card new [角色序号] 开始下一把。"
+            return reply + "\n可以使用 /card new [角色序号] 开始下一把。"
         
         if action == "sl":
             return self.execute_sl(session_id, run_state)
@@ -1305,13 +1327,16 @@ class GameService(object):
             run_state, reply = start_run(
                 session_id=session_id,
                 character_id=character_id,
+                map_mode=pending.get('map_mode', 'grid'),
                 ats_aurorian_ids=setup['ids'],
                 ats_aurorian_count=setup['count'],
                 seed=DEBUG_SEED
             )
+            previous_run = self.get_run(session_id)
+            ending = format_run_ending(previous_run, "已确认放弃当前 Run，按失败处理。")
             self.set_run(session_id, run_state, owner_user_id)
 
-            return "已确认放弃当前 Run，并开始新 Run。\n\n" + reply
+            return ending + "\n\n已开始新 Run。\n\n" + reply
 
         return "未知确认操作：{}。".format(action)
 
@@ -1515,7 +1540,7 @@ class GameService(object):
             ))
 
         lines.append("")
-        lines.append("开始战斗：/card new 0")
+        lines.append("开始战斗：/card new 0（五线）或 /card new 0 stacks（三栈）")
         return "\n".join(lines)
 
     def handle_play(self, game_state, parts):
@@ -2090,6 +2115,7 @@ class GameService(object):
             "/card ats list/count/select/random   查看光灵库、设置数量与选择本局光灵",
             "/card private on/off      兼容旧开关，对应 private/original",
             "/card new 0      选择 0 号铁甲战士并开始游戏",
+            "/card new 0 stacks    以三栈地图开始，/card route 查看岔路",
             "/card view       查看战斗状态和手牌",
             "/card run        查看角色 hp/金币/药水/遗物 总览",
             "/card help       查看帮助",

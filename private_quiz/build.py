@@ -89,7 +89,7 @@ def load_bank():
 def build_assets():
     bank = load_bank()
     sources = {name: (HERE / name).read_text(encoding='utf-8')
-               for name in ('index.html', 'style.css', 'app.js', 'core.js')}
+               for name in ('index.html', 'style.css', 'app.js', 'core.js', 'ports.js')}
     config = json.loads((HERE / 'categories.json').read_text(encoding='utf-8'))
     sources['bank.js'] = ('window.QUIZ_BANK = ' + json.dumps(bank, ensure_ascii=False) + ';\n'
                           + 'window.QUIZ_CATEGORIES = ' + json.dumps(config.get('category_order', []), ensure_ascii=False) + ';\n')

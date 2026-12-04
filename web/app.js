@@ -191,6 +191,10 @@ function actionNode(choice) {
       }, "choice")
     : button("", choice.command, "choice");
   node.append(el("strong", choice.name));
+  if (choice.lethal) {
+    node.classList.add("choice-lethal");
+    node.title = "生命代价达到或超过当前生命";
+  }
   appendCardBadges(node, choice);
   if (choice.description) node.append(el("span", choice.description, "action-description"));
   if (choice.reason) node.append(el("span", choice.reason, "action-reason"));
@@ -292,6 +296,7 @@ function log(text, command) {
   while ($("log").children.length > 40) $("log").firstElementChild.remove();
   $("log").scrollTop = $("log").scrollHeight;
 }
+$("map-mode").onchange = () => renderCharacters(state.characters);
 function renderCharacters(characters) {
   $("characters").replaceChildren();
   const original = originalCharacterIds.map((id) => characters.find((character) => character.character_id === id)).filter(Boolean);
@@ -309,7 +314,8 @@ function renderCharacters(characters) {
     const grid = el("div", undefined, "characters");
     for (const character of group) {
       const code = character.character_id === "character.ats.navigator" ? "NAVIGATOR" : characterCodes[character.character_id] || "TRAVELER";
-      const card = button("", "/card new " + character.index, "character character-" + character.index);
+      const mode = $("map-mode").value;
+      const card = button("", "/card new " + character.index + (mode === "grid" ? "" : " " + mode), "character character-" + character.index);
       if (state.contentMode === "ats") blockButton(card, !state.atsSetup?.ready);
       const description = `最大生命 ${character.maxHp} · 初始金币 ${character.startingGold}`;
       card.append(el("span", String(++position).padStart(2, "0"), "character-number"), el("span", code, "eyebrow"),
@@ -469,7 +475,9 @@ function render(data) {
   }
   $("choices").replaceChildren();
   $("action-title").textContent = run.battle ? "" : (run.selection ? "请先完成下方选择" : (run.actionTitle || "可用操作"));
-  for (const choice of [...run.choices, ...run.routes]) $("choices").append(actionNode(choice));
+  for (const choice of run.map ? run.choices : [...run.choices, ...run.routes]) $("choices").append(actionNode(choice));
+  $("route-panel").hidden = !run.map || !run.routes.length;
+  if (!$("route-panel").hidden) drawRoute(run);
   renderSelection(run.selection);
   blockButton(document.querySelector('[data-command="/card end"]'), Boolean(run.selection));
   $("hand-count").textContent = String(run.hand.length);
@@ -522,6 +530,55 @@ function render(data) {
   $("boss").textContent = run.boss ? "本层 Boss · " + run.boss : "";
 }
 let activeCommand = "";
+const mapGlyphs = { ancient:"✧", starting:"⚔", normal_enemy:"⚔", elite:"♜", boss:"♛", mystery:"?", event:"✦", rest:"♨", special_rest:"♨", shop:"¤", treasure:"◇" };
+function drawRoute(run) {
+  const board = $("route-board"), map = run.map;
+  const commands = new Map(run.routes.map(route => [route.id, route.command]));
+  $("route-title").textContent = "第 " + map.act + " 幕 · 高塔地图";
+  $("route-hint").textContent = commands.size ? "从下向上攀登 · 点击金色节点前进" : "从下向上攀登 · 双圈标记当前位置";
+  const top = Math.max(...map.nodes.map(n => n.floor));
+  const cols = Math.max(...map.nodes.map(n => n.col), 0) + 1;
+  const points = new Map(map.nodes.map(n => [n.id, {
+    x: n.col < 0 ? 50 : (n.col + 0.5) * 100 / cols,
+    y: (top - n.floor) * 84 + 42
+  }]));
+  board.replaceChildren();
+  board.style.height = (top + 1) * 84 + "px";
+  const ns = "http://www.w3.org/2000/svg";
+  const lines = document.createElementNS(ns, "svg");
+  lines.setAttribute("aria-hidden", "true");
+  board.append(lines);
+  for (const n of map.nodes) {
+    const a = points.get(n.id);
+    for (const id of n.next) {
+      const b = points.get(id);
+      if (!b) continue;
+      const line = document.createElementNS(ns, "line");
+      for (const [key,val] of Object.entries({x1:a.x+"%",y1:a.y,x2:b.x+"%",y2:b.y})) line.setAttribute(key,val);
+      if (n.id === map.current) line.classList.add("outgoing");
+      lines.append(line);
+    }
+    const command = commands.get(n.id);
+    const mark = command ? button("", command, "map-stop available") : el("span", "", "map-stop");
+    const label = "第 " + n.floor + " 层 · " + n.label;
+    mark.title = label;
+    mark.setAttribute("aria-label", label);
+    if (n.id === map.current) mark.setAttribute("aria-current", "location");
+    mark.style.left = a.x + "%";
+    mark.style.top = a.y + "px";
+    mark.append(el("b", mapGlyphs[n.kind] || "◆"), el("small", n.kind === "boss" ? "首领" : n.label));
+    board.append(mark);
+  }
+  $("route-scroll").scrollTop = points.get(map.current).y - $("route-scroll").clientHeight * 0.76;
+}
+$("route-open").onclick = () => {
+  if (!state?.run?.map) return send("/card route");
+  $("route-panel").hidden = false;
+  drawRoute(state.run);
+  $("route-panel").scrollIntoView({block:"nearest"});
+};
+$("route-close").onclick = () => { $("route-panel").hidden = true; $("route-open").focus(); };
+
 function send(command) {
   if (!ready || busy) return;
   command = command.trim();

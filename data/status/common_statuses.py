@@ -936,7 +936,7 @@ register_status_def(StatusDef(
 register_status_def(StatusDef(
     key="abyss_gaze",
     name="深渊凝视",
-    description="每层使受到的阴属性攻击伤害增加 1%；被阴属性攻击后清空。拥有该状态的敌人造成的攻击伤害额外 ×0.9。",
+    description="每层使受到的阴属性攻击伤害增加 1%；被阴属性攻击后清空。拥有该状态的敌人造成的攻击伤害额外 ×0.9。层数严格大于持有者当前生命时，造成的伤害额外减半（向下取整，不影响直接失去生命）。",
     category="debuff",
     display_mode="stack",
     order=54,
@@ -1190,6 +1190,17 @@ register_status_def(StatusDef(
     category="buff",
     display_mode="stack",
     order=82,
+    decay_timing="none",
+    decay_amount=0,
+))
+
+register_status_def(StatusDef(
+    key="unanswered_prayer",
+    name="无应的祷告",
+    description="玩家回合开始时，每层将 1 张无光祷言加入手牌。",
+    category="buff",
+    display_mode="stack",
+    order=83,
     decay_timing="none",
     decay_amount=0,
 ))

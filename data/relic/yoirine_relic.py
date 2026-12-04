@@ -144,65 +144,15 @@ class UnsealedAbyssRelic(RelicTemplate):
             relic_id="relic.unsealed_abyss",
             name="解封的深渊",
             story="饱和的裂隙终于不再承认边界。自裂隙深处溢出的辉光，像是某种沉默的注视。",
-            description="由【饱和裂隙】变化而来。拾起时，若牌组中有【辉晶领域】，为其中一张添加固有、保留和消耗；若没有，则加入一张拥有固有、保留和消耗的【辉晶领域】。展开 Zone 时自动升为极 Zone。极 Zone 持续时间变为无限，但每回合开始时失去 1 点生命。",
+            description="由【饱和裂隙】变化而来。拾起时，将初始领域变化为固有、保留、消耗的【辉晶领域+】或【刻阴领域+】；没有领域则获得一张。可选择删除其余领域。特殊领域首次打出时获得【逸散凝结】，本场战斗手牌上限 +1；之后打出时从消耗堆回收【逸散凝结】。展开 Zone 时自动升为极 Zone。极 Zone 持续时间变为无限，但每回合开始时失去 1 点生命。",
             quantity="myth",
             owner_character_id="character.yoirine",
             allow_duplicate=False
         )
 
     def on_obtained(self, run_state):
-        from data.card.AAAregistry import create_card
-        from game.constants import KEYWORD_INNATE, KEYWORD_RETAIN, KEYWORD_EXHAUST
-        from game.relic_logic.run_relic_utils import add_card_to_master_deck_with_relics
-
-        logs = []
-
-        keywords_to_add = [
-            KEYWORD_INNATE,
-            KEYWORD_RETAIN,
-            KEYWORD_EXHAUST,
-        ]
-
-        def empower_crystal_zone(card):
-            if not hasattr(card, "keywords") or card.keywords is None:
-                card.keywords = []
-
-            added = []
-            for keyword in keywords_to_add:
-                if keyword not in card.keywords:
-                    card.keywords.append(keyword)
-                    added.append(keyword)
-
-            return added
-
-        target_card = None
-        for card in getattr(run_state, "master_deck", []) or []:
-            if getattr(card, "card_id", "") == "card.crystal_zone":
-                target_card = card
-                break
-
-        if target_card is not None:
-            empower_crystal_zone(target_card)
-            logs.append("【{}】触发：牌组中的【{}】获得固有、保留和消耗。".format(
-                self.name,
-                getattr(target_card, "name", "辉晶领域")
-            ))
-            return logs
-
-        new_card = create_card("card.crystal_zone")
-        empower_crystal_zone(new_card)
-
-        logs.append("【{}】触发：牌组中没有【辉晶领域】，获得一张拥有固有、保留和消耗的【辉晶领域】。".format(
-            self.name
-        ))
-        logs.extend(add_card_to_master_deck_with_relics(
-            run_state,
-            new_card,
-            source=self.name,
-            apply_gain_preview=False
-        ))
-
-        return logs
+        from game.unsealed_abyss import start_selection
+        return start_selection(run_state)
 
     def modify_zone_deploy(self, context):
         game_state = context.game_state
@@ -235,6 +185,11 @@ class UnsealedAbyssRelic(RelicTemplate):
 
     def on_event(self, event_name, context):
         from game.constants import EVENT_TURN_START
+
+        from game.constants import EVENT_CARD_PLAY_AFTER
+        if event_name == EVENT_CARD_PLAY_AFTER:
+            from game.unsealed_abyss import after_domain_play
+            return after_domain_play(context.game_state, context.card)
 
         if event_name != EVENT_TURN_START:
             return []

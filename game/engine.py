@@ -39,8 +39,7 @@ from game.zone.zone_utils import (
     tick_zone_turn_end, 
     tick_fields_turn_end, 
     format_zone_field_detail,
-    is_card_first_play_this_battle,
-    mark_card_played_this_battle,
+    consume_ether_medium,
     get_effective_zone_element_for_card,
     record_player_card_played_this_turn,
     make_empty_player_card_type_played_counts
@@ -744,9 +743,7 @@ def resolve_discarded_card(game_state, card, reason="丢弃", trigger_clever=Fal
         logs.append("【{}】因奇巧被{}，免费打出。".format(card.name, reason))
 
         target_index = get_default_target_index(game_state)
-        effect_context = {
-            "card_first_play_this_battle": is_card_first_play_this_battle(game_state, card)
-        }
+        effect_context = {}
         apply_next_card_replay_statuses(
             game_state=game_state,
             card=card,
@@ -756,6 +753,7 @@ def resolve_discarded_card(game_state, card, reason="丢弃", trigger_clever=Fal
         logs.extend(apply_card_play_start_relics(game_state, card))
         yield logs
         logs = []
+        effect_context["card_first_play_this_battle"] = consume_ether_medium(game_state, card)
         logs.extend(apply_card_effects(
             game_state,
             card,
@@ -764,7 +762,6 @@ def resolve_discarded_card(game_state, card, reason="丢弃", trigger_clever=Fal
         ))
         yield logs
         logs = []
-        mark_card_played_this_battle(game_state, card)
         record_player_card_played_this_turn(game_state, card, player)
 
         context = BattleContext(
@@ -2251,11 +2248,11 @@ def check_battle_result(game_state):
     """
     if not game_state.player.is_alive():
         prevent_logs = try_prevent_player_death(game_state)
-        if prevent_logs:
+        if game_state.player.is_alive():
             return "\n".join(prevent_logs)
         game_state.battle_over = True
         game_state.victory = False
-        return "{} 已倒下，战斗失败。".format(game_state.player.name)
+        return "\n".join(prevent_logs + ["{} 已倒下，战斗失败。".format(game_state.player.name)])
     minion_escape_result = resolve_all_minions_escape(game_state)
     if minion_escape_result:
         return minion_escape_result
@@ -2265,6 +2262,14 @@ def check_battle_result(game_state):
         game_state.victory = True
         return "所有敌人已被击败，战斗胜利。"
     return None
+
+def record_battle_result(game_state, logs):
+    """记录复活或胜负提示，仅在战斗真正结束时中止结算。"""
+    result = check_battle_result(game_state)
+    if result:
+        logs.append(result)
+    return game_state.battle_over
+
 
 def _safe_int_card_cost(value):
     """
@@ -2606,7 +2611,6 @@ def play_card(game_state, hand_index, target_index=None):
             "x": x_value,
             "spent_cost": spent_cost
         }
-    effect_context["card_first_play_this_battle"] = is_card_first_play_this_battle(game_state, card)
     from game.lizhou import prepare_play
     logs.extend(prepare_play(game_state, card, effect_context, paid=spent_cost))
     yield logs
@@ -2629,6 +2633,7 @@ def play_card(game_state, hand_index, target_index=None):
     logs.extend(apply_card_play_start_relics(game_state, card))
     yield logs
     logs = []
+    effect_context["card_first_play_this_battle"] = consume_ether_medium(game_state, card)
     logs.extend(apply_card_effects(
         game_state,
         card,
@@ -2639,7 +2644,6 @@ def play_card(game_state, hand_index, target_index=None):
     logs = []
 
     clear_current_virtual_mist_zone(game_state)
-    mark_card_played_this_battle(game_state, card)
     record_player_card_played_this_turn(game_state, card, player)
 
     # 出牌后事件：先用于测试遗物的“打出技能牌”触发
@@ -3705,9 +3709,7 @@ def _resolve_enemy_action_payload(game_state, enemy, action, logs):
                 process_enemy_action_payload(game_state, enemy, child_action, logs)
                 yield logs
                 logs = []
-                result = check_battle_result(game_state)
-                if result:
-                    logs.append(result)
+                if record_battle_result(game_state, logs):
                     break
 
             logs.extend(resolve_pending_flying_after_action(
@@ -4910,9 +4912,7 @@ def continue_end_turn_after_player_turn_end(game_state, logs=None):
 
     player = game_state.player
 
-    result = check_battle_result(game_state)
-    if result:
-        logs.append(result)
+    if record_battle_result(game_state, logs):
         return "\n".join(logs)
 
     from game.lizhou import before_cleanup, after_cleanup
@@ -4925,9 +4925,7 @@ def continue_end_turn_after_player_turn_end(game_state, logs=None):
     logs.extend(after_cleanup(game_state))
     yield logs
     logs = []
-    result = check_battle_result(game_state)
-    if result:
-        logs.append(result)
+    if record_battle_result(game_state, logs):
         return "\n".join(logs)
     logs.append("")
     from game.orbs import rack, trigger_passives
@@ -4963,18 +4961,15 @@ def continue_end_turn_after_player_turn_end(game_state, logs=None):
         logs.extend(process_enemy_action(game_state, enemy))
         yield logs
         logs = []
-        result = check_battle_result(game_state)
-        if result:
-            logs.append(result)
+        if record_battle_result(game_state, logs):
             return "\n".join(logs)
 
     from game.yoirine import after_enemy_actions
     logs.extend(after_enemy_actions(game_state))
     yield logs
     logs = []
-    result = check_battle_result(game_state)
-    if result:
-        return result
+    if record_battle_result(game_state, logs):
+        return "\n".join(logs)
 
     turn_end_context = BattleContext(
         game_state=game_state,
@@ -5004,9 +4999,7 @@ def continue_end_turn_after_player_turn_end(game_state, logs=None):
         logs.extend(field_tick_logs)
         yield logs
         logs = []
-    result = check_battle_result(game_state)
-    if result:
-        logs.append(result)
+    if record_battle_result(game_state, logs):
         return "\n".join(logs)
     from game.target_lock import tick_attack_target_lock_turn_end
     target_lock_logs = tick_attack_target_lock_turn_end(game_state)
@@ -5068,9 +5061,7 @@ def continue_end_turn_after_player_turn_end(game_state, logs=None):
         logs = []
     except Exception:
         pass
-    result = check_battle_result(game_state)
-    if result:
-        logs.append(result)
+    if record_battle_result(game_state, logs):
         return "\n".join(logs)
     draw_reduction = get_turn_draw_reduction(game_state)
     turn_draw_count = 5 + get_turn_draw_bonus(game_state) - draw_reduction

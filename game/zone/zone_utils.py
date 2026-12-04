@@ -298,25 +298,24 @@ def has_relic(player, relic_id):
     return False
 
 
-def get_card_battle_key(card):
-    # 同一场战斗内，同一张牌对象在手牌/弃牌/抽牌堆之间移动时 id 不变。
-    return id(card)
+def ether_medium_available(game_state, card):
+    zone = get_active_zone(game_state)
+    return (
+        zone is not None and not zone.is_expired()
+        and bool(getattr(zone, "element", ""))
+        and has_relic(game_state.player, "relic.ether_medium")
+        and all(previous is not card for previous in getattr(game_state, "ether_medium_used_cards", ()))
+    )
 
 
-def is_card_first_play_this_battle(game_state, card):
-    played = getattr(game_state, "played_card_keys_this_battle", None)
-    if played is None:
-        played = set()
-        setattr(game_state, "played_card_keys_this_battle", played)
-    return get_card_battle_key(card) not in played
+def consume_ether_medium(game_state, card):
+    if not ether_medium_available(game_state, card):
+        return False
+    if not hasattr(game_state, "ether_medium_used_cards"):
+        game_state.ether_medium_used_cards = []
+    game_state.ether_medium_used_cards.append(card)
+    return True
 
-
-def mark_card_played_this_battle(game_state, card):
-    played = getattr(game_state, "played_card_keys_this_battle", None)
-    if played is None:
-        played = set()
-        setattr(game_state, "played_card_keys_this_battle", played)
-    played.add(get_card_battle_key(card))
 
 def make_empty_player_card_type_played_counts():
     return {

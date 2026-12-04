@@ -377,7 +377,7 @@ def heal_by_max_hp_fraction(run_state, numerator, denominator):
     return actual, old_hp, run_state.hp
 
 
-def lose_hp(run_state, amount):
+def get_event_hp_loss(run_state, amount):
     amount = int(amount)
     if amount < 0:
         amount = 0
@@ -388,6 +388,38 @@ def lose_hp(run_state, amount):
                 amount = max(0, amount - 1)
         except Exception:
             pass
+    return amount
+
+
+def preview_event_choice_hp_loss(run_state, state, choice):
+    """预览确定的生命代价；不执行选项或消耗随机数。"""
+    effect = choice.effect_type
+    payload = choice.payload or {}
+    fixed = {'slime_world_collect': 11, 'cursed_tome_stop': 3,
+             'cursed_tome_take': 10, 'nest_stay': 6, 'skull_leave': 6}
+    amount = fixed.get(effect, 0)
+    if effect in ('skull_potion', 'skull_gold', 'skull_card'):
+        amount = 6 + int(state.data.get('uses', 0) or 0)
+    elif effect == 'scrap_ooze_reach':
+        amount = 3 + int(state.data.get('attempts', 0))
+    elif effect == 'cursed_tome_continue':
+        amount = [1, 2, 3][min(int(state.data.get('step', 0)), 2)]
+    elif effect in ('sensory_stone_cards', 'select_remove_card'):
+        amount = int(payload.get('hp_loss', 0) or 0)
+    elif effect in ('golden_idol_smash', 'shining_light_enter', 'face_touch',
+                    'forgotten_altar_sacrifice', 'winding_halls_madness'):
+        percent = {'golden_idol_smash': float(payload.get('percent', 0.25)),
+                   'shining_light_enter': 0.20, 'face_touch': 0.10,
+                   'forgotten_altar_sacrifice': float(payload.get('percent', 0.25) or 0.25),
+                   'winding_halls_madness': 0.125}[effect]
+        if effect == 'shining_light_enter' and not get_upgradable_cards(run_state):
+            return 0
+        amount = max(1, int(run_state.max_hp * percent))
+    return get_event_hp_loss(run_state, amount)
+
+
+def lose_hp(run_state, amount):
+    amount = get_event_hp_loss(run_state, amount)
     old_hp = run_state.hp
     run_state.hp = max(0, run_state.hp - amount)
     return old_hp, run_state.hp

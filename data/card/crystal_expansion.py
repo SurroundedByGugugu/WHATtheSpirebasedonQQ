@@ -14,7 +14,8 @@ def create_autocrystallization():
     return CardTemplate('card.autocrystallization', '自成结晶', 'power', 1, 'self', text, 'rare',
                         attack_element='earth', owner_character_id='character.yoirine',
                         effects=[{'op': 'crystal_expansion', 'action': 'power'}],
-                        upgrade_patch={'name': '自成结晶+', 'cost': 0})
+                        upgrade_patch={'name': '自成结晶+', 'cost': 0,
+                                       'description': '固有。' + text, 'add_keywords': ['innate']})
 
 
 def create_full_crystal():

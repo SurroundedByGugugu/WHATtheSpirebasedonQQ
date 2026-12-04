@@ -9,6 +9,7 @@
   <script defer src="./bank.js"></script>
   <script defer src="./core.js"></script>
   <script defer src="./app.js"></script>
+  <script defer src="./ports.js"></script>
 </head>
 <body>
   <header><a href="../">← 返回 WHAT the Spire</a><span>私用自留</span></header>
@@ -21,6 +22,23 @@
       <label class="search-label" for="search">搜索题目</label><input id="search" type="search" placeholder="搜索题干、选项、分类或标签，如：建交、核电、选非题" disabled>
       <p class="muted">多个关键词用空格分隔，同时匹配。一题可有多个分类，优先按选项所问内容归类，如“问地点”“问外交关系”。</p>
       <div id="search-results" hidden><p id="search-count" role="status"></p><div id="results" class="results"></div></div>
+    </section>
+    <section class="panel ports-panel" aria-labelledby="ports-title">
+      <h2 id="ports-title">常考端口练习</h2>
+      <form id="port-form" autocomplete="off">
+        <fieldset id="port-fields">
+          <legend id="port-question"></legend>
+          <label>默认端口号<input name="port" type="text" inputmode="numeric" pattern="[0-9]+" required></label>
+          <fieldset class="transport-options">
+            <legend>传输层协议</legend>
+            <label><input type="radio" name="transport" value="TCP" required> TCP</label>
+            <label><input type="radio" name="transport" value="UDP" required> UDP</label>
+          </fieldset>
+        </fieldset>
+        <p id="port-result" role="status"></p>
+        <button id="port-check" type="submit" class="primary">确定</button>
+        <button id="port-next" type="button" hidden>换一题</button>
+      </form>
     </section>
     <section class="panel mistakes-panel" aria-labelledby="mistakes-title">
       <h2 id="mistakes-title">错题记录</h2>

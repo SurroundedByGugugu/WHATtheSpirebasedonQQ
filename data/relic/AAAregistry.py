@@ -28,7 +28,7 @@ from data.relic.silent_huntress_relic import (
     RingOfTheSerpentRelic,
     )
 from data.relic.common_relics import (
-    JuzuBraceletRelic, TinyChestRelic,
+    NavigationMapRelic, JuzuBraceletRelic, TinyChestRelic,
     BagOfMarblesRelic, BloodVialRelic, BronzeScalesRelic, CentennialPuzzleRelic,
     TheBootRelic, DreamCatcherRelic, HappyFlowerRelic, LanternRelic,
     OddlySmoothStoneRelic, VajraRelic, OmamoriRelic, OrichalcumRelic,
@@ -91,6 +91,7 @@ RELIC_REGISTRY = {
     "relic.charon_ashes":CharonAshesRelic,
     "relic.x_potion": XPotionRelic,
     "relic.ether_medium": EtherMediumRelic,
+    "relic.navigation_map": NavigationMapRelic,
     "relic.juzu_bracelet": JuzuBraceletRelic,
     "relic.tiny_chest": TinyChestRelic,
 

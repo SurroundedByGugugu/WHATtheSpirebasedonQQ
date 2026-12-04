@@ -4,11 +4,12 @@ import json
 from app.game_service import GameService
 from data.character.AAAregistry import create_character
 from data.content_gate import private_content_session, is_private_content_enabled, get_content_mode, is_content_enabled
+from game.zone.zone_utils import ether_medium_available
 from game.card_cost import get_card_current_cost
 from game.card_preview import format_card_actual_preview
 from game.display_names import format_card_display_name
 from game.intent_preview import format_enemy_intent_text
-from game.route import get_next_nodes
+from game.route import get_next_nodes, get_node_act, node_type_display_text
 from game.run_engine import get_run_view
 from game.status.status_display import get_status_display_text
 from game.node.node_rest import get_rest_options, is_action_available, get_upgradable_cards
@@ -21,7 +22,9 @@ from game.relic_logic.bottle_utils import get_bottle_candidates
 from game.stances import stance_of, NAMES as STANCE_NAMES
 from game.orbs import NAMES as ORB_NAMES, values as orb_values, format_orbs
 
-service = GameService()
+from game.map_modes import uses_stacks, stack_options
+
+service = GameService(web_maps=True)
 SESSION = "web:solo"
 USER = "local-player"
 
@@ -154,6 +157,11 @@ def battle_selection(battle):
 
 
 def run_selection(run):
+    if getattr(run, 'pending_unsealed_abyss', None):
+        from game.unsealed_abyss import selection_options
+        return dict(title='解封的深渊：选择领域或删除其余领域',
+                    options=[action(label, '/card abyss_domain ' + value)
+                             for label, value in selection_options(run)])
     from game.lizhou_relic import options as zodiac_options
     zodiac_cards = zodiac_options(run)
     if zodiac_cards:
@@ -182,6 +190,8 @@ def run_selection(run):
         groups, index, results = get_pending_orrery_state(run)
         if 0 <= index < len(groups) and results[index] == "pending":
             options = card_actions(groups[index], "orrery")
+            if has_run_relic(run, "relic.singing_bowl"):
+                options.append(action("颂钵：最大生命 +2", "/card bowl"))
             options.extend([action("返回奖励总览", "/card orrery back"), action("跳过本组", "/card orrery skip")])
             return dict(title=f"星系仪：第 {index + 1} 组选牌", hint="选择一张加入牌组，也可以返回查看其他组。", options=options)
         labels = {"pending": "打开查看", "claimed": "已领取", "skipped": "已跳过"}
@@ -273,8 +283,13 @@ def node_actions(run):
     for field, command in (("pending_ancient", "ancient"), ("pending_event", "event")):
         pending = getattr(run, field, None)
         if pending is not None:
-            return pending.title, [action(choice.title, f"/card {command} {index}")
-                                   for index, choice in enumerate(pending.choices)]
+            from game.node.node_event_0 import preview_event_choice_hp_loss
+            options = []
+            for index, choice in enumerate(pending.choices):
+                hp_loss = preview_event_choice_hp_loss(run, pending, choice) if command == "event" else 0
+                options.append(action(choice.title, f"/card {command} {index}",
+                                      lethal=hp_loss > 0 and hp_loss >= run.hp))
+            return pending.title, options
     return "选择路线", []
 
 
@@ -444,7 +459,8 @@ def _snapshot(reply=""):
                 "zoneGlow": (battle.active_zone.element if battle.active_zone
                              and not battle.active_zone.is_expired()
                              and battle.active_zone.zone_kind == "elemental"
-                             and card.attack_element == battle.active_zone.element else ""),
+                             and (card.attack_element == battle.active_zone.element
+                                  or ether_medium_available(battle, card)) else ""),
                 **card_metadata(card),
             })
         for index, enemy in enumerate(battle.enemies):
@@ -459,12 +475,25 @@ def _snapshot(reply=""):
         state["piles"] = {"draw": len(player.draw_pile),
                           "discard": len(player.discard_pile), "exhaust": len(player.exhaust_pile)}
     elif not state["selection"] and not run.pending_reward and not run.has_pending_node():
+        if uses_stacks(run) and node.node_type != "boss":
+            for lane, label, _ in stack_options(run):
+                state["routes"].append({"name": label, "column": lane, "command": f"/card next {lane}"})
+
         for index, next_node in enumerate(get_next_nodes(run.route_nodes, node)):
             choice = next_node.col if node.floor >= 0 else index
-            state["routes"].append({"name": next_node.name, "column": choice,
+            state["routes"].append({"name": next_node.name, "id": next_node.node_id, "column": choice,
                                     "command": f"/card next {choice}"})
     if not battle and not state["selection"]:
         state["actionTitle"], state["choices"] = node_actions(run)
+    if uses_stacks(run) and state["routes"]:
+        state["actionTitle"] = f"本幕移动 {run.stack_moves}/15"
+    if node and node.floor >= 0 and not uses_stacks(run):
+        act = get_node_act(node)
+        state["map"] = dict(act=act, current=node.node_id, nodes=[
+            dict(id=item.node_id, floor=item.floor, col=item.col, kind=item.node_type,
+                 label=node_type_display_text(item, run), next=item.next_node_ids)
+            for item in run.route_nodes if item.floor >= 0 and get_node_act(item) == act
+        ])
     result["run"] = state
     return result
 

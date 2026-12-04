@@ -110,6 +110,8 @@ def is_relic_allowed_for_character(character_id, relic):
 
 
 def is_relic_available_by_floor(run_state, relic):
+    if relic.relic_id == "relic.navigation_map" and getattr(run_state, "map_mode", "grid") != "stacks":
+        return False
     # All reward/shop paths already share this eligibility gate.
     if not is_relic_allowed_for_character(getattr(run_state, "character_id", ""), relic):
         return False
@@ -394,36 +396,17 @@ def choose_pending_empty_cage_cards(run_state, indices):
 # Shop relic pending choices
 # =========================
 
-def _make_orrery_card_group(run_state, rng):
-    """星系仪固定三选一。棱镜碎片对这里生效。"""
-    from data.card.AAAregistry import create_card
-    from data.card.upgrade_rules import has_upgrade, upgrade_card
-    from game.reward import get_card_reward_pool, get_card_reward_upgrade_chance
-    pool = get_card_reward_pool(run_state)
-    if not pool:
-        return []
-    if len(pool) <= 3:
-        ids = list(pool)
-    else:
-        ids = rng.sample(pool, 3)
-    cards = []
-    upgrade_chance = get_card_reward_upgrade_chance(run_state)
-    for card_id in ids:
-        card = create_card(card_id)
-        card = apply_card_gain_preview_relics(run_state, card)
-        if has_upgrade(card) and rng.random() < upgrade_chance:
-            card = upgrade_card(card)
-        cards.append(card)
-    return cards
-
-
 def start_pending_orrery_selection(run_state):
     import random
+    from game.reward import get_card_reward_choice_count, get_card_reward_upgrade_chance, roll_card_rewards
+
     seed = int(getattr(run_state, "run_seed", 0) or 0) + 7927 + len(getattr(run_state, "relics", []) or [])
     rng = random.Random(seed)
-    groups = []
-    for _ in range(5):
-        groups.append(_make_orrery_card_group(run_state, rng))
+    count = get_card_reward_choice_count(run_state)
+    upgrade_chance = get_card_reward_upgrade_chance(run_state)
+    groups = [roll_card_rewards(count, rng, upgrade_chance, run_state) for _ in range(5)]
+    run_state.init_reward_stats_if_needed()
+    run_state.reward_stats["card_reward_offered"] += len(groups)
     run_state.pending_orrery_selection = True
     run_state.pending_orrery_groups = groups
     run_state.pending_orrery_index = -1
@@ -464,6 +447,8 @@ def format_pending_orrery(run_state):
         lines.append("[{}] {}".format(i, format_card_reward_summary(card)))
     lines.append("")
     lines.append("使用 /card orrery 0 选择。")
+    if has_run_relic(run_state, "relic.singing_bowl"):
+        lines.append("使用 /card bowl 放弃本组卡牌，获得 +2 最大生命值。")
     lines.append("使用 /card orrery back 返回总览；/card orrery skip 跳过本组。")
     return "\n".join(lines)
 
@@ -503,24 +488,28 @@ def skip_pending_orrery_group(run_state):
     groups, index, results = get_pending_orrery_state(run_state)
     if not (0 <= index < len(groups)) or results[index] != "pending":
         return "请先打开一组星系仪奖励。"
+    from game.reward import record_reward_skipped
+    record_reward_skipped(run_state, "card")
     return _finish_orrery_group(run_state, index, "skipped", ["【星系仪】跳过第 {}/{} 组奖励。".format(index + 1, len(groups))])
 
 
-def choose_pending_orrery_card(run_state, choice_index):
-    import copy
+def choose_pending_orrery_card(run_state, choice_index=None):
+    """用普通卡牌奖励结算当前组。空编号表示使用颂钵。"""
+    from game.reward import RewardOption, RewardState, pick_card_from_reward, take_singing_bowl_reward
     if not has_pending_orrery_selection(run_state):
         return "当前没有需要处理的【星系仪】选择。"
     groups, index, results = get_pending_orrery_state(run_state)
     if not (0 <= index < len(groups)) or results[index] != "pending":
         return "请先打开一组星系仪奖励。"
-    cards = groups[index]
-    if choice_index < 0 or choice_index >= len(cards):
-        return "卡牌编号无效。"
-    card = copy.deepcopy(cards[choice_index])
-    logs = []
-    logs.append("【星系仪】第 {}/{} 组选择【{}】。".format(index + 1, len(groups), getattr(card, "name", "未知卡牌")))
-    logs.extend(add_card_to_master_deck_with_relics(run_state, card, source="星系仪"))
-    return _finish_orrery_group(run_state, index, "claimed", logs)
+    option = RewardOption("card", "星系仪", {"cards": groups[index]})
+    reward = RewardState(options=[option], active_card_option_index=0)
+    if choice_index is None:
+        reply = take_singing_bowl_reward(run_state, reward)
+    else:
+        reply = pick_card_from_reward(run_state, reward, choice_index)
+    if not option.claimed:
+        return reply
+    return _finish_orrery_group(run_state, index, "claimed", [reply])
 
 
 def start_pending_dollys_mirror_selection(run_state):

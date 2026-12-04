@@ -1,4 +1,4 @@
-"""Reviewed assignments for the 2026-11-12 bank; rerun only after review."""
+"""Reviewed assignments for the 2026-11-19 bank; rerun only after review."""
 import hashlib
 import json
 from pathlib import Path
@@ -15,10 +15,10 @@ GROUPS = {
     '航天工程与深空探测': '57 84 89 163 209 320 374 404 451 457 464 471',
     '法规与标准施行时间': '45 59 74 80 87 119 143 164 193 364 383 401 405 427 447',
     '政策规划与制度文件': '1 10 27 48 54 75 96 102 110 116 125 155 204 208 213 227 228 233 237 289 294 302 323 328 376 432 441 442 446 450 459 468',
-    '重要讲话与党政工作': '4 9 13 16 23 24 26 38 63 78 82 134 141 150 168 200 215 281 327 329 337 340 359 426',
+    '重要讲话与党政工作': '4 9 13 16 23 26 38 63 78 82 134 141 150 168 200 215 281 327 329 337 340 359 426',
     '专题学习与协商议题': '109 132 298 362 363',
     '重要文章与著作': '21 43 126 169 271 273',
-    '经济、产业与贸易数据': '8 17 18 30 33 36 46 49 67 72 93 98 128 136 144 148 153 178 184 186 230 248 262 275 284 285 315 321 342 343 352 358 365 367 369 378 384 392 393 402 411 414 420 438 465 467 472',
+    '经济、产业与贸易数据': '8 17 18 24 30 33 36 46 49 67 72 93 98 128 136 144 148 153 178 184 186 230 248 262 275 284 285 315 321 342 343 352 358 365 367 369 378 384 392 393 402 411 414 420 438 465 467 472',
     '能源电力与油气工程': '19 20 28 35 37 52 58 65 73 97 140 174 197 199 206 232 238 291 330 331 356 373 385 412 435 436 439 453 458 460 476',
     '舰船邮轮与海洋装备': '41 51 117 122 156 231 234 235 257 270 310 333 355 375 396 403 407 415 434 462',
     '交通水利与基础设施': '2 3 22 70 218 261 332 418 428 437',
@@ -61,7 +61,7 @@ def main():
             print(q['id'], q['stem'])
         raise SystemExit(f'{len(missing)} questions need review')
     target_order = ['问地点', '问外交关系', '问时间', '问周年与届次', '问数量与比例', '问人物', '问名称与型号', '问主题与口号']
-    config = {'reviewed_on': '2026-11-12', 'category_order': target_order + list(GROUPS),
+    config = {'reviewed_on': '2026-11-19', 'category_order': target_order + list(GROUPS),
               'rules': [], 'overrides': overrides, 'stem_sha256': fingerprints}
     (HERE / 'categories.json').write_text(json.dumps(config, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'Classified {len(bank)} questions into {len(set(c for values in overrides.values() for c in values))} categories')

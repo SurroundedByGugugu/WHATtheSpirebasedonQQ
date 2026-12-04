@@ -547,6 +547,7 @@ def deal_card_attack_damage_to_target(game_state, card, effect, target_entity, e
         ))
 
     logs.extend(deal_damage(
+        effect_context=effect_context,
         game_state=game_state,
         source=game_state.player,
         target=target_entity,
@@ -650,8 +651,7 @@ def play_card_from_effect_and_exhaust(
     )
     from game.x_value import is_x_cost_card, calculate_card_x_value
     from game.zone.zone_utils import (
-        is_card_first_play_this_battle,
-        mark_card_played_this_battle
+        consume_ether_medium
     )
     from game.event_bus import dispatch_event
     from game.battle_context import BattleContext
@@ -700,16 +700,12 @@ def play_card_from_effect_and_exhaust(
             game_state=game_state,
             card=played_card,
             reason=reason
-        ))
+        ) if force_exhaust else move_played_card_to_destination(game_state, played_card))
         yield logs
         logs = []
         return logs
 
     effect_context = {
-        "card_first_play_this_battle": is_card_first_play_this_battle(
-            game_state,
-            played_card
-        ),
         "played_by_effect": True,
         "source_card_id": getattr(source_card, "card_id", ""),
     }
@@ -762,6 +758,7 @@ def play_card_from_effect_and_exhaust(
         effect_context=effect_context,
         logs=logs
     )
+    effect_context["card_first_play_this_battle"] = consume_ether_medium(game_state, played_card)
     logs.extend(apply_card_effects(
         game_state=game_state,
         card=played_card,
@@ -771,7 +768,6 @@ def play_card_from_effect_and_exhaust(
     yield logs
     logs = []
 
-    mark_card_played_this_battle(game_state, played_card)
     record_player_card_played_this_turn(
         game_state,
         played_card,
@@ -1339,6 +1335,7 @@ def handle_deal_damage_heal_on_full_hp_kill(game_state, card, effect, target_ind
     ))
 
     logs.extend(deal_damage(
+        effect_context=effect_context,
         game_state=game_state,
         source=game_state.player,
         target=target_entity,
@@ -1629,6 +1626,7 @@ def handle_abyss_mire_damage_by_gaze(game_state, card, effect, target_index, eff
         ))
 
         logs.extend(deal_damage(
+            effect_context=effect_context,
             game_state=game_state,
             source=player,
             target=enemy,
@@ -1960,6 +1958,7 @@ def handle_abyss_wail_damage_by_exhaust_count(game_state, card, effect, target_i
         ))
 
     logs.extend(deal_damage(
+        effect_context=effect_context,
         game_state=game_state,
         source=player,
         target=target_entity,
@@ -2200,6 +2199,7 @@ def handle_abyss_manifestation_damage(game_state, card, effect, target_index, ef
     ))
 
     logs.extend(deal_damage(
+        effect_context=effect_context,
         game_state=game_state,
         source=None,
         target=target,
@@ -2368,6 +2368,7 @@ def handle_crystal_dust_explosion(game_state, card, effect, target_index, effect
             ))
 
             logs.extend(deal_damage(
+                effect_context=effect_context,
                 game_state=game_state,
                 source=None,
                 target=enemy,
@@ -2462,6 +2463,12 @@ def handle_request_abyss_index_choice(
     logs.append("用法：/card abyss_index 0。")
 
     return logs
+
+@register_effect("dissipating_condensation")
+def handle_dissipating_condensation(game_state, card, effect, target_index, effect_context):
+    from game.unsealed_abyss import dissipate
+    return dissipate(game_state)
+
 
 @register_effect("request_synchronization_choice")
 def handle_request_synchronization_choice(game_state, card, effect, target_index, effect_context):
@@ -3808,6 +3815,7 @@ def apply_card_effect(game_state, card, effect, target_index, effect_context=Non
                     times
                 ))
             logs.extend(deal_damage(
+                effect_context=effect_context,
                 game_state=game_state,
                 source=game_state.player,
                 target=target_entity,
@@ -3922,6 +3930,7 @@ def apply_card_effect(game_state, card, effect, target_index, effect_context=Non
         ))
 
         logs.extend(deal_damage(
+            effect_context=effect_context,
             game_state=game_state,
             source=game_state.player,
             target=target_entity,
@@ -4017,6 +4026,7 @@ def apply_card_effect(game_state, card, effect, target_index, effect_context=Non
         ))
 
         logs.extend(deal_damage(
+            effect_context=effect_context,
             game_state=game_state,
             source=game_state.player,
             target=target_entity,
@@ -4109,6 +4119,7 @@ def apply_card_effect(game_state, card, effect, target_index, effect_context=Non
         logs.append("【{}】造成 {} 点攻击伤害。".format(card.name, damage))
 
         logs.extend(deal_damage(
+            effect_context=effect_context,
             game_state=game_state,
             source=game_state.player,
             target=target_entity,
@@ -4208,6 +4219,7 @@ def apply_card_effect(game_state, card, effect, target_index, effect_context=Non
             ))
 
             logs.extend(deal_damage(
+                effect_context=effect_context,
                 game_state=game_state,
                 source=game_state.player,
                 target=target_entity,
